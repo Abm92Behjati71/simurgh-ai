@@ -48,6 +48,10 @@
         <input id="document-upload" type="file" accept=".pdf,.docx,.xlsx,.txt,.md,.csv">
         <p id="document-status" class="status"></p>
         <div id="documents-list" class="documents-list"></div>
+        <h3>حافظه شخصی</h3>
+        <label class="memory-toggle"><input id="memory-enabled" type="checkbox"> استفاده از حافظه در پاسخ‌ها</label>
+        <form id="memory-form" class="memory-form"><input id="memory-content" maxlength="1000" placeholder="یک نکته برای یادآوری..." required><button type="submit">ذخیره</button></form>
+        <div id="memory-list" class="memory-list"></div>
       </aside>
       <section class="chat" aria-label="Chat">
         <div id="messages" class="messages" aria-live="polite"><p class="hint">گفتگوی جدیدی آغاز کنید.</p></div>
