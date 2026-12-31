@@ -14,6 +14,7 @@ from .database import get_db
 from .models import Conversation, Document, Message, User, UserSession, utcnow
 from .providers import ProviderNotConfigured, ProviderRequestError, build_provider
 from .document_parser import DocumentParseError, extract_text
+from .plugin_registry import discover_plugins
 from .security import (
     SESSION_DAYS,
     hash_password,
@@ -121,6 +122,11 @@ def owned_conversation(db: Session, user_id: int, conversation_id: int) -> Conve
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return conversation
+
+
+@app.get("/api/v1/plugins")
+def list_plugins():
+    return discover_plugins()
 
 
 @app.get("/health")
