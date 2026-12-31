@@ -1,5 +1,4 @@
 import json
-import re
 from pathlib import Path
 from typing import Literal
 
@@ -42,6 +41,10 @@ def discover_plugins(root: Path | None = None) -> dict:
         try:
             raw = json.loads(manifest_path.read_text(encoding="utf-8"))
             manifest = PluginManifest.model_validate(raw)
+            package_root = manifest_path.parent.resolve()
+            entrypoint_path = (package_root / manifest.entrypoint).resolve()
+            if not entrypoint_path.is_relative_to(package_root) or not entrypoint_path.is_file():
+                raise ValueError("Plugin entrypoint must exist inside its package.")
             discovered.append({
                 **manifest.model_dump(),
                 "status": "manifest_only",
