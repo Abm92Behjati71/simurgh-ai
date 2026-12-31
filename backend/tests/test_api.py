@@ -154,3 +154,59 @@ async def test_provider_errors_are_sanitized():
     with pytest.raises(ProviderRequestError) as error:
         await provider.complete("Hi")
     assert "secret provider detail" not in str(error.value)
+
+
+def test_upload_and_read_text_document(client):
+    register(client)
+    response = client.post(
+        "/api/v1/documents",
+        files={"file": ("notes.txt", b"Simurgh document test content", "text/plain")},
+    )
+    assert response.status_code == 201, response.text
+    document_id = response.json()["id"]
+    details = client.get(f"/api/v1/documents/{document_id}")
+    assert details.status_code == 200
+    assert details.json()["extracted_text"] == "Simurgh document test content"
+    assert client.get("/api/v1/documents").json()[0]["filename"] == "notes.txt"
+
+
+def test_document_context_can_be_attached_to_chat(client, monkeypatch):
+    monkeypatch.setattr(settings, "provider", "mock")
+    register(client)
+    uploaded = client.post(
+        "/api/v1/documents",
+        files={"file": ("facts.txt", b"Key fact: the ancient city is Persepolis.", "text/plain")},
+    )
+    document_id = uploaded.json()["id"]
+    response = client.post(
+        "/api/v1/chat",
+        json={"message": "Summarize this document", "document_ids": [document_id]},
+    )
+    assert response.status_code == 200
+    assert "Key fact: the ancient city is Persepolis." in response.json()["response"]
+
+
+def test_document_ownership_and_deletion(client):
+    register(client)
+    uploaded = client.post(
+        "/api/v1/documents",
+        files={"file": ("private.txt", b"private content", "text/plain")},
+    )
+    document_id = uploaded.json()["id"]
+    client.post("/api/v1/auth/logout")
+    register(client)
+    assert client.get(f"/api/v1/documents/{document_id}").status_code == 404
+    assert client.delete(f"/api/v1/documents/{document_id}").status_code == 404
+    assert client.post(
+        "/api/v1/chat",
+        json={"message": "use another user's file", "document_ids": [document_id]},
+    ).status_code == 404
+
+
+def test_unsupported_document_is_rejected(client):
+    register(client)
+    response = client.post(
+        "/api/v1/documents",
+        files={"file": ("payload.exe", b"not allowed", "application/octet-stream")},
+    )
+    assert response.status_code == 422
