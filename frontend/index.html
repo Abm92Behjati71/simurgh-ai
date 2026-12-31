@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2d">
+  <meta name="description" content="SIMURGH AI — multilingual AI workspace">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/style.css">
+  <title>SIMURGH AI</title>
+</head>
+<body>
+  <main class="shell">
+    <header><div class="mark" aria-hidden="true">𓅃</div><div><h1>SIMURGH AI</h1><p>Knowledge without borders</p></div></header>
+    <section class="intro"><h2>سلام، من سیمرغ هستم.</h2><p>دستیار هوشمند چندزبانه؛ در حال ساخت.</p></section>
+    <section class="chat" aria-label="Chat">
+      <div id="messages" class="messages" aria-live="polite"><p class="hint">پیامت را بنویس تا نمونه اولیه را آزمایش کنی.</p></div>
+      <form id="chat-form"><label class="sr-only" for="message">Message</label><textarea id="message" rows="2" maxlength="12000" placeholder="پیام خود را بنویس..." required></textarea><button type="submit">ارسال</button></form>
+      <p id="status" class="status">اتصال API در نسخه محلی: http://127.0.0.1:8000</p>
+    </section>
+    <footer>SIMURGH AI · Early prototype</footer>
+  </main>
+  <script src="/app.js" defer></script>
+</body>
+</html>
