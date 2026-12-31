@@ -24,7 +24,7 @@ The current implementation uses SQLAlchemy with Alembic-managed schema migration
 
 ## Conversation ownership
 
-Every conversation belongs to one user. List, read, chat, and delete operations scope the conversation lookup by both conversation ID and authenticated user ID. Messages are persisted only after a provider returns a successful response. Deleting a conversation deletes its associated messages through the ORM relationship. Users can export account data as JSON and delete their account after password confirmation. Uploaded files are limited to 8 MB, parsed into text, and original binary uploads are discarded. Document access and chat attachment are scoped to the owning account.
+Every conversation belongs to one user. List, read, chat, and delete operations scope the conversation lookup by both conversation ID and authenticated user ID. Messages are persisted only after a provider returns a successful response. Deleting a conversation deletes its associated messages through the ORM relationship. Users can export account data as JSON and delete their account after password confirmation. Personal memory is explicitly saved, individually deletable, off by default, and only injected into prompts when the account-level opt-in is enabled. Uploaded files are limited to 8 MB, parsed into text, and original binary uploads are discarded. Document access and chat attachment are scoped to the owning account.
 
 ## Request lifecycle
 
