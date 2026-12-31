@@ -43,7 +43,7 @@ settings = Settings()
 app = FastAPI(
     title="SIMURGH AI API",
     description="An extensible, provider-neutral AI platform foundation.",
-    version="0.4.0",
+    version="0.5.0",
 )
 
 
@@ -193,7 +193,7 @@ def list_plugins():
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "simurgh-ai", "version": "0.4.0"}
+    return {"status": "ok", "service": "simurgh-ai", "version": "0.5.0"}
 
 
 @app.post("/api/v1/auth/register", status_code=201)
