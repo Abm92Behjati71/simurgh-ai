@@ -1,6 +1,8 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
 
 from .providers import ProviderNotConfigured, build_provider
 
@@ -43,3 +45,9 @@ async def chat(request: ChatRequest):
         return ChatResponse(response=result.text, provider=result.provider, model=result.model)
     except ProviderNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+# Serve the PWA shell from the same origin when the frontend directory is present.
+frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
+if frontend_dir.is_dir():
+    app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
