@@ -1,4 +1,4 @@
-"""Provider boundary and OpenAI-compatible chat adapter."""
+"""Provider boundary and OpenAI-compatible text/vision adapter."""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
@@ -25,6 +25,9 @@ class ChatProvider(ABC):
     async def complete(self, prompt: str) -> ChatResult:
         raise NotImplementedError
 
+    async def complete_with_images(self, prompt: str, images: list[tuple[str, str]]) -> ChatResult:
+        raise ProviderNotConfigured("The configured provider does not support image input.")
+
 
 class MockProvider(ChatProvider):
     """Safe local provider for development; it does not call an external model."""
@@ -36,9 +39,16 @@ class MockProvider(ChatProvider):
             model="echo-v1",
         )
 
+    async def complete_with_images(self, prompt: str, images: list[tuple[str, str]]) -> ChatResult:
+        return ChatResult(
+            text="Image input received, but image analysis is unavailable in mock mode. Configure a vision-capable model provider.",
+            provider="mock",
+            model="echo-v1",
+        )
+
 
 class OpenAICompatibleProvider(ChatProvider):
-    """Adapter for APIs implementing POST /chat/completions."""
+    """Adapter for APIs implementing POST /chat/completions with image_url support."""
 
     def __init__(
         self,
@@ -59,6 +69,20 @@ class OpenAICompatibleProvider(ChatProvider):
         self.transport = transport
 
     async def complete(self, prompt: str) -> ChatResult:
+        return await self._send([{"role": "user", "content": prompt}])
+
+    async def complete_with_images(self, prompt: str, images: list[tuple[str, str]]) -> ChatResult:
+        content = [{"type": "text", "text": prompt}]
+        content.extend(
+            {
+                "type": "image_url",
+                "image_url": {"url": f"data:{mime_type};base64,{encoded}"},
+            }
+            for mime_type, encoded in images
+        )
+        return await self._send([{"role": "user", "content": content}])
+
+    async def _send(self, messages: list[dict]) -> ChatResult:
         url = f"{self.base_url}/chat/completions"
         try:
             async with httpx.AsyncClient(
@@ -67,10 +91,7 @@ class OpenAICompatibleProvider(ChatProvider):
                 response = await client.post(
                     url,
                     headers={"Authorization": f"Bearer {self.api_key}"},
-                    json={
-                        "model": self.model,
-                        "messages": [{"role": "user", "content": prompt}],
-                    },
+                    json={"model": self.model, "messages": messages},
                 )
                 response.raise_for_status()
                 payload = response.json()
