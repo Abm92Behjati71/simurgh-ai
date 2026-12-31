@@ -62,11 +62,12 @@ Available endpoints:
 - GET /api/v1/conversations, POST /api/v1/conversations
 - GET /api/v1/conversations/{id}, DELETE /api/v1/conversations/{id}
 - POST /api/v1/chat (requires an authenticated account; accepts optional conversation_id and up to five owned document_ids)
+- POST /api/v1/chat/images (vision-capable provider required; accepts up to four JPEG/PNG/WebP images plus optional document_ids)
 - POST /api/v1/documents (multipart upload; 8 MB maximum); GET /api/v1/documents; GET/DELETE /api/v1/documents/{id}
 - GET /api/v1/account/export; DELETE /api/v1/account (requires password confirmation)
 - GET /api/v1/plugins (validated public plugin manifests; metadata discovery only)
 
-Conversation reads, writes, and deletion are scoped to the authenticated owner. Deleting a conversation deletes its messages. Logout revokes the server-side session. Uploaded files are parsed into extracted text and the original binary is discarded. Supported formats are PDF (up to 100 pages), DOCX, XLSX (up to 1,000 rows per sheet), TXT, MD, and CSV. Uploads are limited to 8 MB and extracted text to 120,000 characters per document. Selected documents can be attached to a chat request; their contents are treated as untrusted reference material. The prototype now supports JSON data export and password-confirmed account deletion. It still lacks email verification, password reset, and configurable retention.
+Conversation reads, writes, and deletion are scoped to the authenticated owner. Deleting a conversation deletes its messages. Logout revokes the server-side session. Document uploads are parsed into extracted text and the original binary is discarded. Image chat accepts up to four JPEG/PNG/WebP images, 5 MB each and 10 MB combined, with a 20-megapixel per-image safety ceiling; original image binaries are not retained. Supported formats are PDF (up to 100 pages), DOCX, XLSX (up to 1,000 rows per sheet), TXT, MD, and CSV. Uploads are limited to 8 MB and extracted text to 120,000 characters per document. Selected documents can be attached to a chat request; their contents are treated as untrusted reference material. The prototype now supports JSON data export and password-confirmed account deletion. It still lacks email verification, password reset, and configurable retention.
 
 ## Connect a real model
 
@@ -81,7 +82,7 @@ The default provider is mock, a local echo implementation that makes no external
 
 Example API root: https://api.openai.com/v1. Compatible third-party endpoints may use a different URL and model identifier. Check the provider's data handling, retention, and pricing before sending real conversations. Never commit backend/.env or expose API keys in frontend code.
 
-The adapter sends one user message to POST {SIMURGH_BASE_URL}/chat/completions. It currently does not implement streaming, tool calls, image input, retries, or provider-specific authentication. Failed upstream requests return a sanitized HTTP 502 response; there is no silent fallback to another provider.
+The adapter sends one user message to POST {SIMURGH_BASE_URL}/chat/completions. It supports text and image input through the OpenAI-compatible chat-completions format when the selected model supports vision. It currently does not implement streaming, tool calls, retries, or provider-specific authentication. Failed upstream requests return a sanitized HTTP 502 response; there is no silent fallback to another provider.
 
 ## Docker
 
