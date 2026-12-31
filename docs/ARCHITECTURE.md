@@ -34,6 +34,10 @@ The client sends a versioned request to the API. The gateway checks identity, co
 
 The openai-compatible adapter calls POST {SIMURGH_BASE_URL}/chat/completions with bearer authentication. It supports text messages and image_url data URLs for JPEG, PNG, and WebP when the configured model supports vision. Uploads are validated and bounded before provider transmission; image binaries are not persisted. The model, API root, and credential are supplied through backend environment settings. The adapter validates the response shape, applies a request timeout, and returns a sanitized upstream error. It does not yet support streaming, tool calls, retries, or per-user provider credentials.
 
+## Voice interface
+
+The web client offers browser speech recognition for dictation and optional browser speech synthesis for replies. Recognition availability and Persian voice quality depend on browser support and installed system voices; browser recognition may use an external browser speech service. Server-side realtime audio streaming is not yet implemented.
+
 ## Governed self-improvement
 
 Automated evaluators may identify regressions and open a proposed patch. A change to core code must pass unit/integration tests, dependency and security checks, and human maintainer review before merge and release. Production systems must never let a model directly rewrite and deploy its own core.
@@ -45,7 +49,7 @@ Automated evaluators may identify regressions and open a proposed patch. A chang
 - M2: configurable OpenAI-compatible text provider adapter and adapter tests.
 - M3: account registration/login, hashed server-side sessions, persistent conversations, ownership checks, and initial privacy controls (prototype complete; production hardening remains).
 - M4: bounded document ingestion (PDF/DOCX/XLSX/TXT/MD/CSV), user-owned document storage, and explicit document context in chat; advanced image/document retrieval and citation-aware research remain open.
-- M5: voice, specialist tools, plugin execution SDK, package signing, and sandbox (manifest discovery is implemented; execution is deliberately disabled).
+- M5: server-side realtime voice, specialist tools, plugin execution SDK, package signing, and sandbox (browser voice prototype and manifest discovery exist; server audio streaming and plugin execution remain disabled).
 - M6: billing, marketplace, governance and production hardening.
 
 Each milestone needs acceptance tests and operational documentation before being marked complete.
