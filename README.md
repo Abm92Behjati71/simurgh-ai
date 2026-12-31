@@ -4,7 +4,7 @@
 
 SIMURGH AI is an open-source-first foundation for a unified AI workspace: conversational AI, research, multimodal files and images, voice, specialist tools, and a governed plugin ecosystem.
 
-> **Current status:** early-stage developer prototype. The repository includes a FastAPI service, mock and OpenAI-compatible text providers, a responsive PWA shell, account registration/login, opaque server-side sessions, and persistent user-owned conversations, explicit opt-in personal memories, bounded document extraction, and vision-capable image requests. It is not production-ready. Email verification, password reset, rate limiting, database migrations, file/image understanding, voice, video, specialist tools, plugin isolation, billing, and production operations remain unfinished.
+> **Current status:** early-stage developer prototype. The repository includes a FastAPI service, mock and OpenAI-compatible text providers, a responsive PWA shell, account registration/login, opaque server-side sessions, and persistent user-owned conversations, explicit opt-in personal memories, bounded document extraction, and vision-capable image requests. It is not production-ready. Email verification, password reset, rate limiting, advanced multimodal understanding, server-side realtime voice, video, specialist tools, plugin isolation, billing, and production operations remain unfinished.
 
 ## Product principles
 
@@ -87,20 +87,32 @@ The adapter sends one user message to POST {SIMURGH_BASE_URL}/chat/completions. 
 
 ## Docker
 
-From the repository root:
+A PostgreSQL-backed local stack is provided:
+
+~~~bash
+cp .env.compose.example .env
+# Edit .env and set a long random POSTGRES_PASSWORD.
+docker compose up --build
+~~~
+
+Open http://localhost:8000/. The API container waits for PostgreSQL, applies Alembic migrations, and then starts FastAPI. PostgreSQL data is kept in the named Docker volume simurgh-postgres. Stop the stack with docker compose down; use docker compose down -v only when you intentionally want to erase the database volume.
+
+For production, place the API behind an HTTPS reverse proxy, set SIMURGH_COOKIE_SECURE=true, restrict direct access to port 8000, and use a strong database password. Do not expose the development Compose stack directly to the public internet.
+
+A single-container SQLite option remains available:
 
 ~~~bash
 docker build -f backend/Dockerfile -t simurgh-ai .
 docker run --rm -p 8000:8000 --env-file backend/.env simurgh-ai
 ~~~
 
-For mock mode, the env file is optional. Persist /app/backend/simurgh.db with a mounted volume when using SQLite.
+For SQLite, persist /app/backend/simurgh.db with a mounted volume.
 
 ## Security and production readiness
 
 Keep secrets private; never commit .env, API keys, or user data. Provider integration must be explicit and must not silently transmit prompts to third parties.
 
-Before public production deployment, add email verification, password reset, login/register rate limiting, CSRF/origin protection appropriate to the deployment, database backup/restore procedures, account/data export and deletion, observability, abuse prevention, isolated plugin execution, provider cost controls, and an independent security review. Configure HTTPS and SIMURGH_COOKIE_SECURE=true. Do not treat the current prototype as a hardened public identity service.
+Before public production deployment, add email verification, password reset, login/register rate limiting, CSRF/origin protection appropriate to the deployment, tested database backup/restore procedures, observability, abuse prevention, isolated plugin execution, provider cost controls, and an independent security review. Configure HTTPS and SIMURGH_COOKIE_SECURE=true. Do not treat the current prototype as a hardened public identity service.
 
 ## Development and contribution
 
