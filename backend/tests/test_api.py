@@ -21,7 +21,7 @@ def client():
 
 
 def register(client):
-    email = f"{uuid.uuid4().hex}@example.test"
+    email = f"{uuid.uuid4().hex}@example.com"
     response = client.post("/api/v1/auth/register", json={"email": email, "password": "correct-horse-42"})
     assert response.status_code == 201, response.text
     return email
