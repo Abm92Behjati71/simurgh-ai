@@ -10,6 +10,7 @@ from openpyxl import Workbook
 from app.main import app, settings
 from app.database import Base, engine
 from app.document_parser import DocumentParseError, extract_text
+from app.plugin_registry import discover_plugins
 from app.providers import OpenAICompatibleProvider, ProviderNotConfigured, ProviderRequestError
 
 
@@ -273,3 +274,33 @@ def test_csv_extraction_and_invalid_pdf_rejection():
     assert media_type == "text/csv"
     with pytest.raises(DocumentParseError):
         extract_text("fake.pdf", b"not a pdf")
+
+
+def test_plugin_directory_lists_validated_manifest_only():
+    result = discover_plugins()
+    assert len(result["plugins"]) >= 1
+    plugin = next(item for item in result["plugins"] if item["id"] == "org.simurgh.hello")
+    assert plugin["status"] == "manifest_only"
+    assert plugin["executable"] is False
+
+
+def test_plugin_manifest_rejects_unsafe_entrypoint(tmp_path):
+    import json
+
+    plugin_dir = tmp_path / "unsafe"
+    plugin_dir.mkdir()
+    manifest = {
+        "schema_version": "1.0",
+        "id": "org.example.unsafe",
+        "name": "Unsafe",
+        "version": "1.0.0",
+        "description": "Invalid path test",
+        "entrypoint": "../escape.py",
+        "permissions": [],
+        "capabilities": [],
+        "runtime": {"type": "python", "minimum_version": "3.11"},
+    }
+    (plugin_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    result = discover_plugins(tmp_path)
+    assert result["plugins"] == []
+    assert result["rejected_manifests"] == ["unsafe"]
