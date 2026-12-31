@@ -1,7 +1,94 @@
-const form=document.querySelector("#chat-form");
-const input=document.querySelector("#message");
+const authPanel=document.querySelector("#auth-panel");
+const workspace=document.querySelector("#workspace");
+const authStatus=document.querySelector("#auth-status");
+const accountEmail=document.querySelector("#account-email");
+const conversationList=document.querySelector("#conversation-list");
 const messages=document.querySelector("#messages");
+const chatForm=document.querySelector("#chat-form");
+const messageInput=document.querySelector("#message");
 const statusLine=document.querySelector("#status");
-function addMessage(text,kind){const node=document.createElement("div");node.className="bubble "+kind;node.textContent=text;messages.append(node);messages.scrollTop=messages.scrollHeight;}
-form.addEventListener("submit",async event=>{event.preventDefault();const message=input.value.trim();if(!message)return;addMessage(message,"user");input.value="";const button=form.querySelector("button");button.disabled=true;statusLine.textContent="در حال دریافت پاسخ...";try{const response=await fetch("/api/v1/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message})});const data=await response.json();if(!response.ok)throw new Error(data.detail||"API request failed");addMessage(data.response,"assistant");statusLine.textContent="Provider: "+data.provider+" · Model: "+data.model;}catch(error){addMessage("اتصال برقرار نشد. سرور API را اجرا کنید. جزئیات: "+error.message,"assistant");statusLine.textContent="خطا در اتصال";}finally{button.disabled=false;input.focus();}});
+let activeConversationId=null;
+
+async function api(path,options={}){
+  const response=await fetch(path,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
+  const data=response.status===204?{}:await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.detail||"درخواست انجام نشد.");
+  return data;
+}
+function showWorkspace(user){
+  authPanel.hidden=true;workspace.hidden=false;accountEmail.textContent=user.email;
+  loadConversations();
+}
+function showAuth(){workspace.hidden=true;authPanel.hidden=false;}
+function addMessage(text,kind){
+  const node=document.createElement("div");node.className="bubble "+kind;node.textContent=text;messages.append(node);messages.scrollTop=messages.scrollHeight;
+}
+function clearMessages(){messages.replaceChildren();}
+async function loadConversations(){
+  try{
+    const rows=await api("/api/v1/conversations");
+    conversationList.replaceChildren();
+    rows.forEach(row=>{
+      const wrap=document.createElement("div");wrap.className="conversation-entry";
+      const open=document.createElement("button");open.type="button";open.className="conversation-open";open.textContent=row.title||"گفتگوی جدید";
+      open.addEventListener("click",()=>openConversation(row.id));
+      const remove=document.createElement("button");remove.type="button";remove.className="delete-chat";remove.textContent="×";remove.setAttribute("aria-label","حذف گفتگو");
+      remove.addEventListener("click",()=>deleteConversation(row.id));
+      wrap.append(open,remove);conversationList.append(wrap);
+    });
+  }catch(error){statusLine.textContent=error.message;}
+}
+async function openConversation(id){
+  try{
+    const data=await api("/api/v1/conversations/"+id);activeConversationId=id;clearMessages();
+    data.messages.forEach(item=>addMessage(item.content,item.role==="user"?"user":"assistant"));
+    statusLine.textContent="گفتگو بارگذاری شد.";
+  }catch(error){statusLine.textContent=error.message;}
+}
+async function deleteConversation(id){
+  if(!confirm("این گفتگو و پیام‌های آن برای همیشه حذف شود؟"))return;
+  try{
+    await api("/api/v1/conversations/"+id,{method:"DELETE"});
+    if(activeConversationId===id){activeConversationId=null;clearMessages();}
+    await loadConversations();
+  }catch(error){statusLine.textContent=error.message;}
+}
+async function authenticate(form,endpoint,statusElement){
+  const values=Object.fromEntries(new FormData(form).entries());
+  statusElement.textContent="در حال انجام...";
+  try{
+    const user=await api(endpoint,{method:"POST",body:JSON.stringify(values)});
+    showWorkspace(user);
+    statusLine.textContent="با موفقیت وارد شدید.";
+    form.reset();
+  }catch(error){statusElement.textContent=error.message;}
+}
+document.querySelector("#login-form").addEventListener("submit",event=>{
+  event.preventDefault();authenticate(event.currentTarget,"/api/v1/auth/login",authStatus);
+});
+document.querySelector("#register-form").addEventListener("submit",event=>{
+  event.preventDefault();authenticate(event.currentTarget,"/api/v1/auth/register",authStatus);
+});
+document.querySelector("#logout-button").addEventListener("click",async()=>{
+  try{await api("/api/v1/auth/logout",{method:"POST"});activeConversationId=null;showAuth();authStatus.textContent="از حساب خارج شدید.";}
+  catch(error){statusLine.textContent=error.message;}
+});
+document.querySelector("#new-chat").addEventListener("click",()=>{
+  activeConversationId=null;clearMessages();messages.innerHTML='<p class="hint">پیام خود را بنویسید تا گفتگو آغاز شود.</p>';messageInput.focus();
+});
+chatForm.addEventListener("submit",async event=>{
+  event.preventDefault();const message=messageInput.value.trim();if(!message)return;
+  addMessage(message,"user");messageInput.value="";const button=chatForm.querySelector("button");button.disabled=true;statusLine.textContent="در حال دریافت پاسخ...";
+  try{
+    const data=await api("/api/v1/chat",{method:"POST",body:JSON.stringify({message,conversation_id:activeConversationId})});
+    activeConversationId=data.conversation_id;addMessage(data.response,"assistant");
+    statusLine.textContent="Provider: "+data.provider+" · Model: "+data.model;
+    await loadConversations();
+  }catch(error){addMessage(error.message,"assistant");statusLine.textContent="خطا";}
+  finally{button.disabled=false;messageInput.focus();}
+});
+(async()=>{
+  try{const user=await api("/api/v1/auth/me");showWorkspace(user);}
+  catch{showAuth();}
+})();
 if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("/sw.js").catch(()=>{});
