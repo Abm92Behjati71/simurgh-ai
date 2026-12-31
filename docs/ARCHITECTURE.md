@@ -10,7 +10,8 @@ SIMURGH is organized around a small stable core and replaceable capabilities. Th
 2. **API and identity** — versioned API, Argon2id password hashing, opaque HttpOnly sessions, user settings, and consent.
 3. **Persistence** — SQLAlchemy models for users, sessions, conversations, and messages; SQLite for the prototype and PostgreSQL as the deployment target.
 4. **Model gateway** — provider adapters, model selection, timeouts, retries, quotas, and cost accounting.
-5. **Conversation and memory** — user-controlled retention, export, deletion, and scoped retrieval. Persistent conversation history exists; inferred long-term memory is not implemented.
+5. **Conversation and memory** — user-controlled retention, export, deletion, and scoped retrieval. Persistent conversation history and account export/deletion exist; inferred long-term memory is not implemented.
+6. **Document ingestion** — bounded PDF, DOCX, XLSX, TXT, MD, and CSV extraction; extracted text is stored per user and may be explicitly attached to a chat request.
 6. **Tool/plugin runtime** — signed/versioned manifests, capability permissions, sandboxing, resource limits, and audit logs.
 7. **Specialist modules** — research, coding, engineering, PCB design, and multimodal generation.
 8. **Operations** — monitoring, abuse prevention, billing, backups, and incident response.
@@ -23,7 +24,7 @@ The current implementation uses SQLAlchemy and creates initial tables at applica
 
 ## Conversation ownership
 
-Every conversation belongs to one user. List, read, chat, and delete operations scope the conversation lookup by both conversation ID and authenticated user ID. Messages are persisted only after a provider returns a successful response. Deleting a conversation deletes its associated messages through the ORM relationship. The prototype does not yet expose account deletion or data export.
+Every conversation belongs to one user. List, read, chat, and delete operations scope the conversation lookup by both conversation ID and authenticated user ID. Messages are persisted only after a provider returns a successful response. Deleting a conversation deletes its associated messages through the ORM relationship. Users can export account data as JSON and delete their account after password confirmation. Uploaded files are limited to 8 MB, parsed into text, and original binary uploads are discarded. Document access and chat attachment are scoped to the owning account.
 
 ## Request lifecycle
 
@@ -43,7 +44,7 @@ Automated evaluators may identify regressions and open a proposed patch. A chang
 - M1: automated tests/CI, configuration and deployment documentation.
 - M2: configurable OpenAI-compatible text provider adapter and adapter tests.
 - M3: account registration/login, hashed server-side sessions, persistent conversations, ownership checks, and initial privacy controls (prototype complete; production hardening remains).
-- M4: document/image ingestion and citation-aware research.
+- M4: bounded document ingestion (PDF/DOCX/XLSX/TXT/MD/CSV), user-owned document storage, and explicit document context in chat; image ingestion and citation-aware research remain open.
 - M5: voice, specialist tools, plugin SDK and sandbox.
 - M6: billing, marketplace, governance and production hardening.
 
