@@ -4,7 +4,7 @@
 
 SIMURGH AI is an open-source-first foundation for a unified AI workspace: conversational AI, research, multimodal files and images, voice, specialist tools, and a governed plugin ecosystem.
 
-> **Current status:** early-stage developer prototype. The repository includes a FastAPI service, mock and OpenAI-compatible text providers, a responsive PWA shell, account registration/login, opaque server-side sessions, and persistent user-owned conversations, and bounded PDF/DOCX/XLSX/TXT/MD/CSV text extraction. It is not production-ready. Email verification, password reset, rate limiting, database migrations, file/image understanding, voice, video, specialist tools, plugin isolation, billing, and production operations remain unfinished.
+> **Current status:** early-stage developer prototype. The repository includes a FastAPI service, mock and OpenAI-compatible text providers, a responsive PWA shell, account registration/login, opaque server-side sessions, and persistent user-owned conversations, explicit opt-in personal memories, bounded document extraction, and vision-capable image requests. It is not production-ready. Email verification, password reset, rate limiting, database migrations, file/image understanding, voice, video, specialist tools, plugin isolation, billing, and production operations remain unfinished.
 
 ## Product principles
 
@@ -65,6 +65,7 @@ Available endpoints:
 - POST /api/v1/chat/images (vision-capable provider required; accepts up to four JPEG/PNG/WebP images plus optional document_ids)
 - POST /api/v1/documents (multipart upload; 8 MB maximum); GET /api/v1/documents; GET/DELETE /api/v1/documents/{id}
 - GET /api/v1/account/export; DELETE /api/v1/account (requires password confirmation)
+- GET /api/v1/settings; PATCH /api/v1/settings/memory; GET/POST /api/v1/memories; DELETE /api/v1/memories/{id}
 - GET /api/v1/plugins (validated public plugin manifests; metadata discovery only)
 
 Conversation reads, writes, and deletion are scoped to the authenticated owner. Deleting a conversation deletes its messages. Logout revokes the server-side session. Document uploads are parsed into extracted text and the original binary is discarded. Image chat accepts up to four JPEG/PNG/WebP images, 5 MB each and 10 MB combined, with a 20-megapixel per-image safety ceiling; original image binaries are not retained. Supported formats are PDF (up to 100 pages), DOCX, XLSX (up to 1,000 rows per sheet), TXT, MD, and CSV. Uploads are limited to 8 MB and extracted text to 120,000 characters per document. Selected documents can be attached to a chat request; their contents are treated as untrusted reference material. The prototype now supports JSON data export and password-confirmed account deletion. It still lacks email verification, password reset, and configurable retention.
