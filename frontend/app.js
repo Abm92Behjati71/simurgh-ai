@@ -126,8 +126,22 @@ chatForm.addEventListener("submit",async event=>{
   event.preventDefault();const message=messageInput.value.trim();if(!message)return;
   addMessage(message,"user");messageInput.value="";const button=chatForm.querySelector("button");button.disabled=true;statusLine.textContent="در حال دریافت پاسخ...";
   try{
-    const data=await api("/api/v1/chat",{method:"POST",body:JSON.stringify({message,conversation_id:activeConversationId,document_ids:[...document.querySelectorAll("#documents-list input:checked")].map(node=>Number(node.value))})});
+    const selectedDocumentIds=[...document.querySelectorAll("#documents-list input:checked")].map(node=>Number(node.value));
+    const imageFiles=[...document.querySelector("#image-upload").files];
+    let data;
+    if(imageFiles.length){
+      const formData=new FormData();formData.append("message",message);
+      if(activeConversationId!==null)formData.append("conversation_id",String(activeConversationId));
+      formData.append("document_ids",JSON.stringify(selectedDocumentIds));
+      imageFiles.forEach(file=>formData.append("images",file));
+      const response=await fetch("/api/v1/chat/images",{method:"POST",credentials:"same-origin",body:formData});
+      data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.detail||"تحلیل تصویر ناموفق بود.");
+    }else{
+      data=await api("/api/v1/chat",{method:"POST",body:JSON.stringify({message,conversation_id:activeConversationId,document_ids:selectedDocumentIds})});
+    }
     activeConversationId=data.conversation_id;addMessage(data.response,"assistant");
+    document.querySelector("#image-upload").value="";
     statusLine.textContent="Provider: "+data.provider+" · Model: "+data.model;
     await loadConversations();
   }catch(error){addMessage(error.message,"assistant");statusLine.textContent="خطا";}
