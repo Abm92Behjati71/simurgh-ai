@@ -17,7 +17,7 @@ async function api(path,options={}){
 }
 function showWorkspace(user){
   authPanel.hidden=true;workspace.hidden=false;accountEmail.textContent=user.email;
-  loadConversations();loadDocuments();
+  loadConversations();loadDocuments();loadMemories();
 }
 function showAuth(){workspace.hidden=true;authPanel.hidden=false;}
 function addMessage(text,kind){
@@ -38,6 +38,38 @@ async function loadConversations(){
     });
   }catch(error){statusLine.textContent=error.message;}
 }
+
+
+async function loadMemories(){
+  const target=document.querySelector("#memory-list");
+  try{
+    const [settings,rows]=await Promise.all([api("/api/v1/settings"),api("/api/v1/memories")]);
+    document.querySelector("#memory-enabled").checked=settings.memory_enabled;
+    target.replaceChildren();
+    rows.forEach(item=>{
+      const row=document.createElement("div");row.className="memory-entry";
+      const text=document.createElement("span");text.textContent=item.content;
+      const remove=document.createElement("button");remove.type="button";remove.className="delete-chat";remove.textContent="×";remove.setAttribute("aria-label","حذف حافظه");
+      remove.addEventListener("click",async()=>{
+        try{await api("/api/v1/memories/"+item.id,{method:"DELETE"});await loadMemories();}
+        catch(error){statusLine.textContent=error.message;}
+      });
+      row.append(text,remove);target.append(row);
+    });
+  }catch(error){statusLine.textContent=error.message;}
+}
+document.querySelector("#memory-enabled").addEventListener("change",async event=>{
+  try{
+    const data=await api("/api/v1/settings/memory",{method:"PATCH",body:JSON.stringify({enabled:event.target.checked})});
+    event.target.checked=data.memory_enabled;
+    statusLine.textContent=data.memory_enabled?"حافظه شخصی در پاسخ‌ها فعال شد.":"استفاده از حافظه شخصی غیرفعال شد.";
+  }catch(error){event.target.checked=!event.target.checked;statusLine.textContent=error.message;}
+});
+document.querySelector("#memory-form").addEventListener("submit",async event=>{
+  event.preventDefault();const input=document.querySelector("#memory-content");const content=input.value.trim();if(!content)return;
+  try{await api("/api/v1/memories",{method:"POST",body:JSON.stringify({content})});input.value="";await loadMemories();}
+  catch(error){statusLine.textContent=error.message;}
+});
 
 async function loadDocuments(){
   const target=document.querySelector("#documents-list");
