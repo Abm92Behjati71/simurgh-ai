@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "id": "org.simurgh.hello",
+  "name": "Hello SIMURGH",
+  "version": "0.1.0",
+  "description": "A minimal example plugin manifest.",
+  "entrypoint": "plugin.py",
+  "permissions": [],
+  "capabilities": ["example.greeting"],
+  "runtime": {"type": "python", "minimum_version": "3.11"}
+}
