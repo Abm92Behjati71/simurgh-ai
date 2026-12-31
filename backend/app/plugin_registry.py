@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 
 class PluginRuntime(BaseModel):
@@ -24,8 +24,9 @@ class PluginManifest(BaseModel):
     capabilities: list[str] = Field(default_factory=list, max_length=30)
     runtime: PluginRuntime
 
-    @staticmethod
-    def validate_entrypoint(value: str) -> str:
+    @field_validator("entrypoint")
+    @classmethod
+    def validate_entrypoint(cls, value: str) -> str:
         if value.startswith("/") or ".." in Path(value).parts or "\\" in value:
             raise ValueError("Entrypoint must be a relative path inside the plugin package.")
         return value
