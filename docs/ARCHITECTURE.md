@@ -32,7 +32,7 @@ The client sends a versioned request to the API. The gateway checks identity, co
 
 ## Current provider adapter
 
-The openai-compatible adapter calls POST {SIMURGH_BASE_URL}/chat/completions with bearer authentication and a single user message. The model, API root, and credential are supplied through backend environment settings. The adapter validates the response shape, applies a request timeout, and returns a sanitized upstream error. It does not yet support streaming, tool calls, multimodal input, retries, or per-user provider credentials.
+The openai-compatible adapter calls POST {SIMURGH_BASE_URL}/chat/completions with bearer authentication. It supports text messages and image_url data URLs for JPEG, PNG, and WebP when the configured model supports vision. Uploads are validated and bounded before provider transmission; image binaries are not persisted. The model, API root, and credential are supplied through backend environment settings. The adapter validates the response shape, applies a request timeout, and returns a sanitized upstream error. It does not yet support streaming, tool calls, retries, or per-user provider credentials.
 
 ## Governed self-improvement
 
@@ -44,7 +44,7 @@ Automated evaluators may identify regressions and open a proposed patch. A chang
 - M1: automated tests/CI, configuration and deployment documentation.
 - M2: configurable OpenAI-compatible text provider adapter and adapter tests.
 - M3: account registration/login, hashed server-side sessions, persistent conversations, ownership checks, and initial privacy controls (prototype complete; production hardening remains).
-- M4: bounded document ingestion (PDF/DOCX/XLSX/TXT/MD/CSV), user-owned document storage, and explicit document context in chat; image ingestion and citation-aware research remain open.
+- M4: bounded document ingestion (PDF/DOCX/XLSX/TXT/MD/CSV), user-owned document storage, and explicit document context in chat; advanced image/document retrieval and citation-aware research remain open.
 - M5: voice, specialist tools, plugin execution SDK, package signing, and sandbox (manifest discovery is implemented; execution is deliberately disabled).
 - M6: billing, marketplace, governance and production hardening.
 
