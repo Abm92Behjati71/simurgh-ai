@@ -161,6 +161,34 @@ document.querySelector("#logout-button").addEventListener("click",async()=>{
 document.querySelector("#new-chat").addEventListener("click",()=>{
   activeConversationId=null;clearMessages();messages.innerHTML='<p class="hint">پیام خود را بنویسید تا گفتگو آغاز شود.</p>';messageInput.focus();
 });
+
+function speakReply(text){
+  if(!document.querySelector("#speak-replies").checked||!("speechSynthesis" in window))return;
+  window.speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(text);
+  utterance.lang=/[\u0600-\u06FF]/.test(text)?"fa-IR":"en-US";
+  window.speechSynthesis.speak(utterance);
+}
+const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+const voiceButton=document.querySelector("#voice-input");
+if(Recognition){
+  const recognition=new Recognition();recognition.lang="fa-IR";recognition.interimResults=false;recognition.continuous=false;
+  recognition.onstart=()=>{voiceButton.textContent="■";statusLine.textContent="در حال شنیدن گفتار...";};
+  recognition.onresult=event=>{
+    const transcript=event.results[0][0].transcript;
+    messageInput.value=(messageInput.value+" "+transcript).trim();messageInput.focus();
+    statusLine.textContent="گفتار به متن تبدیل شد؛ برای ارسال دکمه ارسال را بزنید.";
+  };
+  recognition.onerror=event=>{statusLine.textContent="خطای تشخیص گفتار: "+event.error;};
+  recognition.onend=()=>{voiceButton.textContent="🎙";};
+  voiceButton.addEventListener("click",()=>{
+    try{if(voiceButton.textContent==="■")recognition.stop();else recognition.start();}
+    catch(error){statusLine.textContent="میکروفن در دسترس نیست یا مجوز لازم است.";}
+  });
+}else{
+  voiceButton.disabled=true;voiceButton.title="تشخیص گفتار در این مرورگر پشتیبانی نمی‌شود.";
+}
+
 chatForm.addEventListener("submit",async event=>{
   event.preventDefault();const message=messageInput.value.trim();if(!message)return;
   addMessage(message,"user");messageInput.value="";const button=chatForm.querySelector("button");button.disabled=true;statusLine.textContent="در حال دریافت پاسخ...";
@@ -179,7 +207,7 @@ chatForm.addEventListener("submit",async event=>{
     }else{
       data=await api("/api/v1/chat",{method:"POST",body:JSON.stringify({message,conversation_id:activeConversationId,document_ids:selectedDocumentIds})});
     }
-    activeConversationId=data.conversation_id;addMessage(data.response,"assistant");
+    activeConversationId=data.conversation_id;addMessage(data.response,"assistant");speakReply(data.response);
     document.querySelector("#image-upload").value="";
     statusLine.textContent="Provider: "+data.provider+" · Model: "+data.model;
     await loadConversations();
