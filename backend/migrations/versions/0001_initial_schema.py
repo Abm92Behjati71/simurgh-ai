@@ -13,10 +13,16 @@ down_revision = None
 branch_labels = None
 depends_on = None
 
+INITIAL_TABLES = ("users", "user_sessions", "conversations", "messages", "documents")
+
 
 def upgrade():
-    Base.metadata.create_all(bind=op.get_bind())
+    bind = op.get_bind()
+    for name in INITIAL_TABLES:
+        Base.metadata.tables[name].create(bind=bind, checkfirst=True)
 
 
 def downgrade():
-    Base.metadata.drop_all(bind=op.get_bind())
+    bind = op.get_bind()
+    for name in reversed(INITIAL_TABLES):
+        Base.metadata.tables[name].drop(bind=bind, checkfirst=True)
