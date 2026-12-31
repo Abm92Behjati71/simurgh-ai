@@ -13,3 +13,6 @@ dist/
 build/
 node_modules/
 .DS_Store
+*.db
+*.sqlite
+*.sqlite3
