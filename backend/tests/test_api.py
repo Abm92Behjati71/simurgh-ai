@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from docx import Document as DocxDocument
 from openpyxl import Workbook
+from PIL import Image
 
 from app.main import app, settings
 from app.database import Base, engine
@@ -321,3 +322,51 @@ def test_followup_chat_receives_bounded_conversation_history(client, monkeypatch
     assert second.status_code == 200
     assert "My preferred city is Shiraz." in second.json()["response"]
     assert "Which city did I mention?" in second.json()["response"]
+
+
+
+@pytest.mark.asyncio
+async def test_openai_compatible_provider_sends_image_payload():
+    import base64
+
+    def handler(request):
+        payload = request.read().decode("utf-8")
+        assert '"type":"image_url"' in payload
+        assert "data:image/png;base64,aGVsbG8=" in payload
+        return httpx.Response(200, json={
+            "model": "vision-model",
+            "choices": [{"message": {"content": "Image described"}}],
+        })
+
+    provider = OpenAICompatibleProvider(
+        "test-secret", "vision-model",
+        transport=httpx.MockTransport(handler),
+    )
+    result = await provider.complete_with_images(
+        "Describe this", [("image/png", base64.b64encode(b"hello").decode("ascii"))]
+    )
+    assert result.text == "Image described"
+
+
+def test_image_chat_accepts_valid_png_in_mock_mode(client, monkeypatch):
+    monkeypatch.setattr(settings, "provider", "mock")
+    register(client)
+    buffer = BytesIO()
+    Image.new("RGB", (4, 4), (30, 80, 120)).save(buffer, format="PNG")
+    response = client.post(
+        "/api/v1/chat/images",
+        data={"message": "What is in this picture?"},
+        files=[("images", ("sample.png", buffer.getvalue(), "image/png"))],
+    )
+    assert response.status_code == 200, response.text
+    assert "unavailable in mock mode" in response.json()["response"]
+
+
+def test_image_chat_rejects_invalid_image(client):
+    register(client)
+    response = client.post(
+        "/api/v1/chat/images",
+        data={"message": "Describe this"},
+        files=[("images", ("fake.png", b"not an image", "image/png"))],
+    )
+    assert response.status_code == 422
