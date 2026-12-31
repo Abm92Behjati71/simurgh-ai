@@ -1,11 +1,15 @@
 import uuid
+from io import BytesIO
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from docx import Document as DocxDocument
+from openpyxl import Workbook
 
 from app.main import app, settings
 from app.database import Base, engine
+from app.document_parser import DocumentParseError, extract_text
 from app.providers import OpenAICompatibleProvider, ProviderNotConfigured, ProviderRequestError
 
 
@@ -239,3 +243,33 @@ def test_account_deletion_requires_password_and_removes_data(client, monkeypatch
     deleted = client.request("DELETE", "/api/v1/account", json={"password": "correct-horse-42"})
     assert deleted.status_code == 200
     assert client.get("/api/v1/auth/me").status_code == 401
+
+
+
+def test_docx_and_xlsx_text_extraction():
+    doc = DocxDocument()
+    doc.add_paragraph("DOCX extraction works")
+    docx_buffer = BytesIO()
+    doc.save(docx_buffer)
+    docx_text, docx_type = extract_text("sample.docx", docx_buffer.getvalue())
+    assert "DOCX extraction works" in docx_text
+    assert "wordprocessingml" in docx_type
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Data"
+    sheet.append(["Name", "Value"])
+    sheet.append(["Simurgh", 42])
+    xlsx_buffer = BytesIO()
+    workbook.save(xlsx_buffer)
+    xlsx_text, xlsx_type = extract_text("sample.xlsx", xlsx_buffer.getvalue())
+    assert "Simurgh | 42" in xlsx_text
+    assert "spreadsheetml" in xlsx_type
+
+
+def test_csv_extraction_and_invalid_pdf_rejection():
+    csv_text, media_type = extract_text("table.csv", b"name,value\\nalpha,10\\nbeta,20")
+    assert "alpha | 10" in csv_text
+    assert media_type == "text/csv"
+    with pytest.raises(DocumentParseError):
+        extract_text("fake.pdf", b"not a pdf")
