@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,13 +12,46 @@
 <body>
   <main class="shell">
     <header><div class="mark" aria-hidden="true">𓅃</div><div><h1>SIMURGH AI</h1><p>Knowledge without borders</p></div></header>
-    <section class="intro"><h2>سلام، من سیمرغ هستم.</h2><p>دستیار هوشمند چندزبانه؛ در حال ساخت.</p></section>
-    <section class="chat" aria-label="Chat">
-      <div id="messages" class="messages" aria-live="polite"><p class="hint">پیامت را بنویس تا نمونه اولیه را آزمایش کنی.</p></div>
-      <form id="chat-form"><label class="sr-only" for="message">Message</label><textarea id="message" rows="2" maxlength="12000" placeholder="پیام خود را بنویس..." required></textarea><button type="submit">ارسال</button></form>
-      <p id="status" class="status">اتصال API در نسخه محلی: http://127.0.0.1:8000</p>
+    <section class="intro"><h2>سلام، من سیمرغ هستم.</h2><p>فضای کاری هوشمند چندزبانه</p></section>
+
+    <section id="auth-panel" class="auth-panel">
+      <h2>ورود به سیمرغ</h2>
+      <p class="muted">برای ذخیره امن گفتگوها وارد حساب خود شوید یا حساب جدید بسازید.</p>
+      <div class="auth-grid">
+        <form id="login-form" class="auth-form">
+          <h3>ورود</h3>
+          <label for="login-email">ایمیل</label>
+          <input id="login-email" type="email" autocomplete="email" required maxlength="254">
+          <label for="login-password">رمز عبور</label>
+          <input id="login-password" type="password" autocomplete="current-password" required maxlength="128">
+          <button type="submit">ورود</button>
+        </form>
+        <form id="register-form" class="auth-form">
+          <h3>ساخت حساب</h3>
+          <label for="register-email">ایمیل</label>
+          <input id="register-email" type="email" autocomplete="email" required maxlength="254">
+          <label for="register-password">رمز عبور (حداقل ۱۰ نویسه)</label>
+          <input id="register-password" type="password" autocomplete="new-password" required minlength="10" maxlength="128">
+          <button type="submit">ایجاد حساب</button>
+        </form>
+      </div>
+      <p id="auth-status" class="status" role="status"></p>
     </section>
-    <footer>SIMURGH AI · Early prototype</footer>
+
+    <section id="workspace" class="workspace" hidden>
+      <aside class="sidebar">
+        <div class="account-row"><span id="account-email"></span><button id="logout-button" class="secondary" type="button">خروج</button></div>
+        <button id="new-chat" type="button" class="new-chat">+ گفتگوی جدید</button>
+        <h3>گفتگوهای ذخیره‌شده</h3>
+        <div id="conversation-list" class="conversation-list"></div>
+      </aside>
+      <section class="chat" aria-label="Chat">
+        <div id="messages" class="messages" aria-live="polite"><p class="hint">گفتگوی جدیدی آغاز کنید.</p></div>
+        <form id="chat-form"><label class="sr-only" for="message">Message</label><textarea id="message" rows="2" maxlength="12000" placeholder="پیام خود را بنویس..." required></textarea><button type="submit">ارسال</button></form>
+        <p id="status" class="status" role="status">گفتگوها در حساب شما ذخیره می‌شوند.</p>
+      </section>
+    </section>
+    <footer>SIMURGH AI · Developer preview</footer>
   </main>
   <script src="/app.js" defer></script>
 </body>
