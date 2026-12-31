@@ -4,11 +4,11 @@
 
 SIMURGH AI is an open-source-first foundation for a unified AI workspace: conversational AI, research, multimodal files and images, voice, specialist tools, and a governed plugin ecosystem.
 
-> **Current status:** early-stage developer prototype. The repository contains a working web shell and API foundation with a safe mock chat provider. It is not yet a production AI assistant: real model adapters, accounts, persistent memory, file/image processing, voice, video, and deployment infrastructure remain roadmap work.
+> **Current status:** early-stage developer prototype. The repository has a web/PWA shell, FastAPI service, mock provider, and an opt-in OpenAI-compatible chat adapter. It is not production-ready. Accounts, persistent memory, file/image understanding, voice, video, specialist tools, plugin isolation, billing, and production operations remain unfinished.
 
 ## Product principles
 
-- **Provider-neutral:** route requests through adapters instead of coupling the product to one model vendor.
+- **Provider-neutral:** use an OpenAI-compatible adapter or add a dedicated provider behind the gateway.
 - **Extensible:** add specialist capabilities through versioned plugins and documented APIs.
 - **Safe by design:** least-privilege tools, explicit user consent for consequential actions, and isolated plugin execution.
 - **Human-governed evolution:** automated evaluation may propose changes; core changes require tests, security review, and maintainer approval.
@@ -46,12 +46,22 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Open:
-- Web app: `http://127.0.0.1:8000/`
-- Health check: `http://127.0.0.1:8000/health`
-- Interactive API docs: `http://127.0.0.1:8000/docs`
+Open `http://127.0.0.1:8000/`. API health: `/health`; interactive docs: `/docs`.
 
-The default `SIMURGH_PROVIDER=mock` is a local echo provider for development and does not call an AI model. Any provider name other than `mock` currently returns HTTP 503; a real provider adapter must be implemented before live AI responses are available.
+### Connect a real model
+
+The default provider is `mock`, a local echo implementation that makes no external model calls. A real provider can be enabled using an API that implements the OpenAI Chat Completions format:
+
+1. Copy `.env.example` to `backend/.env`.
+2. Set `SIMURGH_PROVIDER=openai-compatible`.
+3. Set `SIMURGH_API_KEY` to a valid provider key.
+4. Set `SIMURGH_MODEL` to a model identifier supported by that provider.
+5. Set `SIMURGH_BASE_URL` to the provider's API root, ending before `/chat/completions`.
+6. Restart the backend.
+
+Example API root: `https://api.openai.com/v1`. Compatible third-party endpoints may use a different URL and model identifier. Check the provider's data handling, retention, and pricing before sending real conversations. Never commit `backend/.env` or expose API keys in frontend code.
+
+The adapter sends one user message to `POST {SIMURGH_BASE_URL}/chat/completions`. It currently does not implement streaming, tool calls, image input, retries, or provider-specific authentication. Failed upstream requests return a sanitized HTTP 502 response; there is no silent fallback to another provider.
 
 ## Docker
 
@@ -59,20 +69,20 @@ From the repository root:
 
 ```bash
 docker build -f backend/Dockerfile -t simurgh-ai .
-docker run --rm -p 8000:8000 simurgh-ai
+docker run --rm -p 8000:8000 --env-file backend/.env simurgh-ai
 ```
 
-Then open `http://127.0.0.1:8000/`.
+For mock mode, the env file is optional.
 
-## Configuration and security
+## Security and production readiness
 
-Copy `.env.example` to `backend/.env` when running from the backend directory. Keep secrets private; never commit `.env`, API keys, or user data. Provider integration must be explicit and must not silently transmit prompts to third parties.
+Keep secrets private; never commit `.env`, API keys, or user data. Provider integration must be explicit and must not silently transmit prompts to third parties.
 
-Before public production deployment, the platform still needs real provider adapters, authentication, persistent storage, rate limiting, observability, privacy controls, isolated plugin execution, and a security review.
+Before public production deployment, the platform still needs authentication, persistent storage, rate limiting, observability, privacy controls, isolated plugin execution, provider cost controls, and a security review.
 
 ## Development and contribution
 
-See [Architecture](docs/ARCHITECTURE.md), [Security](SECURITY.md), and [Contributing](CONTRIBUTING.md). The CI workflow runs the backend API tests on pushes and pull requests to `main`.
+See [Architecture](docs/ARCHITECTURE.md), [Security](SECURITY.md), and [Contributing](CONTRIBUTING.md). CI runs backend tests on pushes and pull requests to `main`.
 
 A feature is complete only after implementation, tests, and documented operational requirements.
 
