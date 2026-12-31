@@ -96,6 +96,25 @@ document.querySelector("#login-form").addEventListener("submit",event=>{
 document.querySelector("#register-form").addEventListener("submit",event=>{
   event.preventDefault();authenticate(event.currentTarget,"/api/v1/auth/register",authStatus);
 });
+
+document.querySelector("#export-account").addEventListener("click",async()=>{
+  try{
+    const data=await api("/api/v1/account/export");
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download="simurgh-account-export.json";link.click();URL.revokeObjectURL(url);
+    statusLine.textContent="نسخه‌ای از اطلاعات حساب دریافت شد.";
+  }catch(error){statusLine.textContent=error.message;}
+});
+document.querySelector("#delete-account").addEventListener("click",async()=>{
+  if(!confirm("حذف حساب، گفتگوها و فایل‌های ذخیره‌شده برگشت‌پذیر نیست. ادامه می‌دهید؟"))return;
+  const password=prompt("برای تأیید حذف حساب، رمز عبور را وارد کنید:");if(password===null||!password)return;
+  try{
+    await api("/api/v1/account",{method:"DELETE",body:JSON.stringify({password})});
+    activeConversationId=null;showAuth();authStatus.textContent="حساب و داده‌های وابسته حذف شدند.";
+  }catch(error){statusLine.textContent=error.message;}
+});
+
 document.querySelector("#logout-button").addEventListener("click",async()=>{
   try{await api("/api/v1/auth/logout",{method:"POST"});activeConversationId=null;showAuth();authStatus.textContent="از حساب خارج شدید.";}
   catch(error){statusLine.textContent=error.message;}
