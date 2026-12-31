@@ -1,47 +1,119 @@
+import uuid
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app, settings
-from app.providers import (
-    OpenAICompatibleProvider,
-    ProviderNotConfigured,
-    ProviderRequestError,
-)
-
-client = TestClient(app)
+from app.providers import OpenAICompatibleProvider, ProviderNotConfigured, ProviderRequestError
 
 
-def test_health():
+@pytest.fixture
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def register(client):
+    email = f"{uuid.uuid4().hex}@example.test"
+    response = client.post("/api/v1/auth/register", json={"email": email, "password": "correct-horse-42"})
+    assert response.status_code == 201, response.text
+    return email
+
+
+def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
 
 
-def test_mock_chat(monkeypatch):
-    monkeypatch.setattr(settings, "provider", "mock")
+def test_chat_requires_authentication(client):
     response = client.post("/api/v1/chat", json={"message": "hello"})
+    assert response.status_code == 401
+
+
+def test_register_login_and_logout(client):
+    email = register(client)
+    assert client.get("/api/v1/auth/me").json()["email"] == email
+    client.post("/api/v1/auth/logout")
+    assert client.get("/api/v1/auth/me").status_code == 401
+    response = client.post("/api/v1/auth/login", json={"email": email, "password": "correct-horse-42"})
     assert response.status_code == 200
-    assert response.json()["provider"] == "mock"
-    assert "hello" in response.json()["response"]
+    assert response.json()["email"] == email
+    assert client.get("/api/v1/auth/me").status_code == 200
 
 
-def test_empty_message_is_rejected():
+def test_duplicate_registration_is_rejected(client):
+    email = register(client)
+    response = client.post("/api/v1/auth/register", json={"email": email, "password": "correct-horse-42"})
+    assert response.status_code == 409
+
+
+def test_login_rejects_wrong_password(client):
+    email = register(client)
+    client.post("/api/v1/auth/logout")
+    response = client.post("/api/v1/auth/login", json={"email": email, "password": "wrong-password"})
+    assert response.status_code == 401
+
+
+def test_mock_chat_is_persisted_and_owned(client, monkeypatch):
+    monkeypatch.setattr(settings, "provider", "mock")
+    register(client)
+    response = client.post("/api/v1/chat", json={"message": "hello history"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["provider"] == "mock"
+    assert "hello history" in data["response"]
+    conversation = client.get(f"/api/v1/conversations/{data['conversation_id']}")
+    assert conversation.status_code == 200
+    assert [item["role"] for item in conversation.json()["messages"]] == ["user", "assistant"]
+    assert conversation.json()["messages"][0]["content"] == "hello history"
+
+
+def test_conversation_isolation_and_delete(client, monkeypatch):
+    monkeypatch.setattr(settings, "provider", "mock")
+    register(client)
+    chat = client.post("/api/v1/chat", json={"message": "private"})
+    conversation_id = chat.json()["conversation_id"]
+    client.post("/api/v1/auth/logout")
+    other_email = register(client)
+    assert client.get(f"/api/v1/conversations/{conversation_id}").status_code == 404
+    assert client.delete(f"/api/v1/conversations/{conversation_id}").status_code == 404
+    assert client.get("/api/v1/conversations").json() == []
+    assert other_email
+    client.post("/api/v1/auth/logout")
+    client.post("/api/v1/auth/login", json={"email": other_email, "password": "correct-horse-42"})
+    assert client.get("/api/v1/auth/me").status_code == 200
+
+
+def test_delete_conversation(client, monkeypatch):
+    monkeypatch.setattr(settings, "provider", "mock")
+    register(client)
+    data = client.post("/api/v1/chat", json={"message": "delete me"}).json()
+    deleted = client.delete(f"/api/v1/conversations/{data['conversation_id']}")
+    assert deleted.status_code == 200
+    assert client.get(f"/api/v1/conversations/{data['conversation_id']}").status_code == 404
+
+
+def test_empty_message_is_rejected(client):
+    register(client)
     response = client.post("/api/v1/chat", json={"message": ""})
     assert response.status_code == 422
 
 
-def test_unconfigured_provider_returns_503(monkeypatch):
+def test_unconfigured_provider_returns_503(client, monkeypatch):
+    register(client)
     monkeypatch.setattr(settings, "provider", "not-configured")
     response = client.post("/api/v1/chat", json={"message": "hello"})
     assert response.status_code == 503
     assert "not implemented/configured" in response.json()["detail"]
 
 
-def test_frontend_is_served():
+def test_frontend_is_served(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "SIMURGH AI" in response.text
+    assert "register-form" in response.text
 
 
 @pytest.mark.asyncio
@@ -50,18 +122,13 @@ async def test_openai_compatible_provider_sends_chat_request():
         assert request.url.path == "/v1/chat/completions"
         assert request.headers["Authorization"] == "Bearer test-secret"
         assert request.read()
-        return httpx.Response(
-            200,
-            json={
-                "model": "sample-model",
-                "choices": [{"message": {"content": "Hello from model"}}],
-            },
-        )
+        return httpx.Response(200, json={
+            "model": "sample-model",
+            "choices": [{"message": {"content": "Hello from model"}}],
+        })
 
     provider = OpenAICompatibleProvider(
-        "test-secret",
-        "sample-model",
-        "https://provider.example/v1",
+        "test-secret", "sample-model", "https://provider.example/v1",
         transport=httpx.MockTransport(handler),
     )
     result = await provider.complete("Hi")
@@ -81,8 +148,7 @@ async def test_provider_errors_are_sanitized():
         return httpx.Response(401, json={"error": "secret provider detail"})
 
     provider = OpenAICompatibleProvider(
-        "test-secret",
-        "sample-model",
+        "test-secret", "sample-model",
         transport=httpx.MockTransport(handler),
     )
     with pytest.raises(ProviderRequestError) as error:
