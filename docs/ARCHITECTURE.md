@@ -20,7 +20,7 @@ SIMURGH is organized around a small stable core and replaceable capabilities. Th
 
 Registration normalizes email addresses and hashes passwords with Argon2id. Login creates a high-entropy opaque session token; only its SHA-256 hash is persisted. The raw token is delivered as an HttpOnly, SameSite=Lax cookie. Logout revokes the matching server-side session. Session expiry is checked on authenticated requests. Secure cookies must be enabled behind HTTPS.
 
-The current implementation uses SQLAlchemy and creates initial tables at application startup. Production deployment still requires versioned migrations, database backup/restore procedures, email verification, password recovery, rate limiting, and a security review.
+The current implementation uses SQLAlchemy with Alembic-managed schema migrations; the initial revision creates the account, session, conversation, message, and document tables. Apply migrations with alembic upgrade head before starting the API. Production deployment still requires database backup/restore procedures, email verification, password recovery, rate limiting, and a security review.
 
 ## Conversation ownership
 
