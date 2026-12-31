@@ -23,3 +23,10 @@ jobs:
         run: PYTHONPATH=. python -m pytest -q
       - name: Validate database migrations
         run: alembic upgrade head
+      - name: Validate fresh database migration cycle
+        run: |
+          SIMURGH_DATABASE_URL=sqlite:///./migration-test.db alembic upgrade head
+          SIMURGH_DATABASE_URL=sqlite:///./migration-test.db alembic downgrade base
+          SIMURGH_DATABASE_URL=sqlite:///./migration-test.db alembic upgrade head
+      - name: Check frontend JavaScript syntax
+        run: node --check ../frontend/app.js
