@@ -17,7 +17,7 @@ async function api(path,options={}){
 }
 function showWorkspace(user){
   authPanel.hidden=true;workspace.hidden=false;accountEmail.textContent=user.email;
-  loadConversations();
+  loadConversations();loadDocuments();
 }
 function showAuth(){workspace.hidden=true;authPanel.hidden=false;}
 function addMessage(text,kind){
@@ -38,6 +38,33 @@ async function loadConversations(){
     });
   }catch(error){statusLine.textContent=error.message;}
 }
+
+async function loadDocuments(){
+  const target=document.querySelector("#documents-list");
+  try{
+    const rows=await api("/api/v1/documents");target.replaceChildren();
+    rows.forEach(item=>{
+      const label=document.createElement("label");label.className="document-choice";
+      const check=document.createElement("input");check.type="checkbox";check.value=item.id;
+      const name=document.createElement("span");name.textContent=item.filename;
+      label.append(check,name);target.append(label);
+    });
+  }catch(error){document.querySelector("#document-status").textContent=error.message;}
+}
+document.querySelector("#document-upload").addEventListener("change",async event=>{
+  const file=event.target.files[0];if(!file)return;
+  const status=document.querySelector("#document-status");status.textContent="در حال استخراج متن فایل...";
+  try{
+    const formData=new FormData();formData.append("file",file);
+    const response=await fetch("/api/v1/documents",{method:"POST",credentials:"same-origin",body:formData});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.detail||"بارگذاری فایل ناموفق بود.");
+    status.textContent="فایل آماده است؛ متن استخراج‌شده: "+data.characters_extracted+" نویسه.";
+    await loadDocuments();
+  }catch(error){status.textContent=error.message;}
+  finally{event.target.value="";}
+});
+
 async function openConversation(id){
   try{
     const data=await api("/api/v1/conversations/"+id);activeConversationId=id;clearMessages();
@@ -80,7 +107,7 @@ chatForm.addEventListener("submit",async event=>{
   event.preventDefault();const message=messageInput.value.trim();if(!message)return;
   addMessage(message,"user");messageInput.value="";const button=chatForm.querySelector("button");button.disabled=true;statusLine.textContent="در حال دریافت پاسخ...";
   try{
-    const data=await api("/api/v1/chat",{method:"POST",body:JSON.stringify({message,conversation_id:activeConversationId})});
+    const data=await api("/api/v1/chat",{method:"POST",body:JSON.stringify({message,conversation_id:activeConversationId,document_ids:[...document.querySelectorAll("#documents-list input:checked")].map(node=>Number(node.value))})});
     activeConversationId=data.conversation_id;addMessage(data.response,"assistant");
     statusLine.textContent="Provider: "+data.provider+" · Model: "+data.model;
     await loadConversations();
