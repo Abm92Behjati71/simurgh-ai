@@ -210,3 +210,30 @@ def test_unsupported_document_is_rejected(client):
         files={"file": ("payload.exe", b"not allowed", "application/octet-stream")},
     )
     assert response.status_code == 422
+
+
+def test_account_export_includes_user_data(client, monkeypatch):
+    monkeypatch.setattr(settings, "provider", "mock")
+    email = register(client)
+    client.post("/api/v1/chat", json={"message": "export this"})
+    client.post(
+        "/api/v1/documents",
+        files={"file": ("export.txt", b"exported document", "text/plain")},
+    )
+    exported = client.get("/api/v1/account/export")
+    assert exported.status_code == 200
+    payload = exported.json()
+    assert payload["account"]["email"] == email
+    assert payload["conversations"][0]["messages"][0]["content"] == "export this"
+    assert payload["documents"][0]["extracted_text"] == "exported document"
+
+
+def test_account_deletion_requires_password_and_removes_data(client, monkeypatch):
+    monkeypatch.setattr(settings, "provider", "mock")
+    register(client)
+    client.post("/api/v1/chat", json={"message": "delete account data"})
+    wrong = client.request("DELETE", "/api/v1/account", json={"password": "wrong"})
+    assert wrong.status_code == 401
+    deleted = client.request("DELETE", "/api/v1/account", json={"password": "correct-horse-42"})
+    assert deleted.status_code == 200
+    assert client.get("/api/v1/auth/me").status_code == 401
