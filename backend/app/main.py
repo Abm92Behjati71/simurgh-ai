@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .database import Base, engine, get_db
+from .database import get_db
 from .models import Conversation, Document, Message, User, UserSession, utcnow
 from .providers import ProviderNotConfigured, ProviderRequestError, build_provider
 from .document_parser import DocumentParseError, extract_text
@@ -37,13 +37,8 @@ settings = Settings()
 app = FastAPI(
     title="SIMURGH AI API",
     description="An extensible, provider-neutral AI platform foundation.",
-    version="0.3.0",
+    version="0.4.0",
 )
-
-
-@app.on_event("startup")
-def initialize_database():
-    Base.metadata.create_all(bind=engine)
 
 
 class RegisterRequest(BaseModel):
@@ -130,7 +125,7 @@ def owned_conversation(db: Session, user_id: int, conversation_id: int) -> Conve
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "simurgh-ai", "version": "0.3.0"}
+    return {"status": "ok", "service": "simurgh-ai", "version": "0.4.0"}
 
 
 @app.post("/api/v1/auth/register", status_code=201)
