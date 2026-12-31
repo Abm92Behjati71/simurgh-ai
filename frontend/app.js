@@ -76,10 +76,17 @@ async function loadDocuments(){
   try{
     const rows=await api("/api/v1/documents");target.replaceChildren();
     rows.forEach(item=>{
+      const row=document.createElement("div");row.className="document-entry";
       const label=document.createElement("label");label.className="document-choice";
       const check=document.createElement("input");check.type="checkbox";check.value=item.id;
       const name=document.createElement("span");name.textContent=item.filename;
-      label.append(check,name);target.append(label);
+      label.append(check,name);
+      const remove=document.createElement("button");remove.type="button";remove.className="delete-chat";remove.textContent="×";remove.setAttribute("aria-label","حذف فایل");
+      remove.addEventListener("click",async()=>{
+        try{await api("/api/v1/documents/"+item.id,{method:"DELETE"});await loadDocuments();}
+        catch(error){statusLine.textContent=error.message;}
+      });
+      row.append(label,remove);target.append(row);
     });
   }catch(error){document.querySelector("#document-status").textContent=error.message;}
 }
