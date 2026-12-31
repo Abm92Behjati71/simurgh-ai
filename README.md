@@ -103,10 +103,11 @@ A single-container SQLite option remains available:
 
 ~~~bash
 docker build -f backend/Dockerfile -t simurgh-ai .
-docker run --rm -p 8000:8000 --env-file backend/.env simurgh-ai
+docker run --rm -p 8000:8000 -v simurgh-data:/data \
+  -e SIMURGH_DATABASE_URL=sqlite:////data/simurgh.db simurgh-ai
 ~~~
 
-For SQLite, persist /app/backend/simurgh.db with a mounted volume.
+The container applies Alembic migrations before starting. The SQLite example stores its database in the named volume simurgh-data.
 
 ## Security and production readiness
 
