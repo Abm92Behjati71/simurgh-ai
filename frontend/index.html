@@ -42,6 +42,11 @@
         <button id="new-chat" type="button" class="new-chat">+ گفتگوی جدید</button>
         <h3>گفتگوهای ذخیره‌شده</h3>
         <div id="conversation-list" class="conversation-list"></div>
+        <h3>فایل‌های من</h3>
+        <label class="upload-label" for="document-upload">افزودن فایل (PDF, DOCX, XLSX, TXT, CSV)</label>
+        <input id="document-upload" type="file" accept=".pdf,.docx,.xlsx,.txt,.md,.csv">
+        <p id="document-status" class="status"></p>
+        <div id="documents-list" class="documents-list"></div>
       </aside>
       <section class="chat" aria-label="Chat">
         <div id="messages" class="messages" aria-live="polite"><p class="hint">گفتگوی جدیدی آغاز کنید.</p></div>
