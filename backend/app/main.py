@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import base64
+import json
 from io import BytesIO
 import warnings
 from pathlib import Path, PurePath
@@ -457,6 +458,7 @@ IMAGE_MIME_TYPES = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/web
 async def chat_with_images(
     message: str = Form(..., min_length=1, max_length=12000),
     conversation_id: int | None = Form(default=None),
+    document_ids: str = Form(default="[]"),
     images: list[UploadFile] = File(...),
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
@@ -495,9 +497,29 @@ async def chat_with_images(
         except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
             raise HTTPException(status_code=422, detail="An uploaded image is invalid or unsafe.") from exc
 
+    try:
+        selected_ids = json.loads(document_ids)
+        if not isinstance(selected_ids, list) or len(selected_ids) > 5:
+            raise ValueError("Invalid document list")
+        if any(not isinstance(item, int) or isinstance(item, bool) for item in selected_ids):
+            raise ValueError("Invalid document ID")
+        if len(set(selected_ids)) != len(selected_ids):
+            raise ValueError("Duplicate document ID")
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="Invalid document_ids form field.") from exc
+    selected_documents = []
+    if selected_ids:
+        selected_documents = db.scalars(
+            select(Document).where(
+                Document.user_id == user.id,
+                Document.id.in_(selected_ids),
+            )
+        ).all()
+        if len(selected_documents) != len(selected_ids):
+            raise HTTPException(status_code=404, detail="One or more documents were not found.")
     prompt = compose_chat_prompt(
         conversation,
-        [],
+        selected_documents,
         message + "\nAnalyze the attached image(s) and answer the user's request.",
     )
     try:
