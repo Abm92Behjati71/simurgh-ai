@@ -12,9 +12,9 @@ SIMURGH is organized around a small stable core and replaceable capabilities. Th
 4. **Model gateway** — provider adapters, model selection, timeouts, retries, quotas, and cost accounting.
 5. **Conversation and memory** — user-controlled retention, export, deletion, and scoped retrieval. Persistent conversation history and account export/deletion exist; inferred long-term memory is not implemented.
 6. **Document ingestion** — bounded PDF, DOCX, XLSX, TXT, MD, and CSV extraction; extracted text is stored per user and may be explicitly attached to a chat request.
-6. **Tool/plugin runtime** — signed/versioned manifests, capability permissions, sandboxing, resource limits, and audit logs.
-7. **Specialist modules** — research, coding, engineering, PCB design, and multimodal generation.
-8. **Operations** — monitoring, abuse prevention, billing, backups, and incident response.
+7. **Tool/plugin runtime** — versioned manifests and a validated read-only discovery endpoint exist; signed packages, sandboxing, resource limits, and audit logs remain future work.
+8. **Specialist modules** — research, coding, engineering, PCB design, and multimodal generation.
+9. **Operations** — monitoring, abuse prevention, billing, backups, and incident response.
 
 ## Identity and session lifecycle
 
@@ -45,7 +45,7 @@ Automated evaluators may identify regressions and open a proposed patch. A chang
 - M2: configurable OpenAI-compatible text provider adapter and adapter tests.
 - M3: account registration/login, hashed server-side sessions, persistent conversations, ownership checks, and initial privacy controls (prototype complete; production hardening remains).
 - M4: bounded document ingestion (PDF/DOCX/XLSX/TXT/MD/CSV), user-owned document storage, and explicit document context in chat; image ingestion and citation-aware research remain open.
-- M5: voice, specialist tools, plugin SDK and sandbox.
+- M5: voice, specialist tools, plugin execution SDK, package signing, and sandbox (manifest discovery is implemented; execution is deliberately disabled).
 - M6: billing, marketplace, governance and production hardening.
 
 Each milestone needs acceptance tests and operational documentation before being marked complete.
