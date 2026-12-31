@@ -370,3 +370,39 @@ def test_image_chat_rejects_invalid_image(client):
         files=[("images", ("fake.png", b"not an image", "image/png"))],
     )
     assert response.status_code == 422
+
+
+
+def test_personal_memory_is_opt_in_and_user_controlled(client, monkeypatch):
+    monkeypatch.setattr(settings, "provider", "mock")
+    register(client)
+    assert client.get("/api/v1/settings").json()["memory_enabled"] is False
+    saved = client.post(
+        "/api/v1/memories",
+        json={"content": "My preferred language is Persian."},
+    )
+    assert saved.status_code == 201
+    memory_id = saved.json()["id"]
+
+    disabled_chat = client.post("/api/v1/chat", json={"message": "Say hello"})
+    assert "My preferred language is Persian." not in disabled_chat.json()["response"]
+
+    enabled = client.patch("/api/v1/settings/memory", json={"enabled": True})
+    assert enabled.json()["memory_enabled"] is True
+    enabled_chat = client.post("/api/v1/chat", json={"message": "Say hello"})
+    assert "My preferred language is Persian." in enabled_chat.json()["response"]
+
+    exported = client.get("/api/v1/account/export").json()
+    assert exported["memories"][0]["content"] == "My preferred language is Persian."
+    deleted = client.delete(f"/api/v1/memories/{memory_id}")
+    assert deleted.status_code == 200
+    assert client.get("/api/v1/memories").json() == []
+
+
+def test_memories_are_private_between_accounts(client):
+    register(client)
+    saved = client.post("/api/v1/memories", json={"content": "Private memory"}).json()
+    client.post("/api/v1/auth/logout")
+    register(client)
+    assert client.get("/api/v1/memories").json() == []
+    assert client.delete(f"/api/v1/memories/{saved['id']}").status_code == 404
