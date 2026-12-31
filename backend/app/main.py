@@ -56,6 +56,10 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     conversation_id: int | None = None
@@ -171,6 +175,59 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
 @app.get("/api/v1/auth/me")
 def me(user: User = Depends(current_user)):
     return public_user(user)
+
+
+@app.get("/api/v1/account/export")
+def export_account(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    conversations = db.scalars(
+        select(Conversation).where(Conversation.user_id == user.id).order_by(Conversation.id)
+    ).all()
+    documents = db.scalars(select(Document).where(Document.user_id == user.id)).all()
+    return {
+        "account": {"email": user.email, "created_at": user.created_at},
+        "conversations": [
+            {
+                "id": item.id,
+                "title": item.title,
+                "created_at": item.created_at,
+                "messages": [
+                    {"role": message.role, "content": message.content, "created_at": message.created_at}
+                    for message in item.messages
+                ],
+            }
+            for item in conversations
+        ],
+        "documents": [
+            {
+                "filename": item.filename,
+                "media_type": item.media_type,
+                "extracted_text": item.extracted_text,
+                "created_at": item.created_at,
+            }
+            for item in documents
+        ],
+    }
+
+
+@app.delete("/api/v1/account")
+def delete_account(
+    payload: DeleteAccountRequest,
+    response: Response,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(user.password_hash, payload.password):
+        raise HTTPException(status_code=401, detail="Password is incorrect.")
+    db.delete(user)
+    db.commit()
+    response.delete_cookie(
+        "simurgh_session",
+        path="/",
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+    )
+    return {"status": "account_deleted"}
 
 
 @app.get("/api/v1/conversations")
