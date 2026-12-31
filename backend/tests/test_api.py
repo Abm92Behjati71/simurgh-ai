@@ -304,3 +304,20 @@ def test_plugin_manifest_rejects_unsafe_entrypoint(tmp_path):
     result = discover_plugins(tmp_path)
     assert result["plugins"] == []
     assert result["rejected_manifests"] == ["unsafe"]
+
+
+
+def test_followup_chat_receives_bounded_conversation_history(client, monkeypatch):
+    monkeypatch.setattr(settings, "provider", "mock")
+    register(client)
+    first = client.post("/api/v1/chat", json={"message": "My preferred city is Shiraz."}).json()
+    second = client.post(
+        "/api/v1/chat",
+        json={
+            "message": "Which city did I mention?",
+            "conversation_id": first["conversation_id"],
+        },
+    )
+    assert second.status_code == 200
+    assert "My preferred city is Shiraz." in second.json()["response"]
+    assert "Which city did I mention?" in second.json()["response"]
