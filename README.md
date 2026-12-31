@@ -43,12 +43,13 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+alembic upgrade head
 uvicorn app.main:app --reload
 ~~~
 
 Open http://127.0.0.1:8000/. API health: /health; interactive docs: /docs.
 
-The local SQLite database is created as backend/simurgh.db and is ignored by Git. Set SIMURGH_DATABASE_URL to a PostgreSQL URL when deploying with PostgreSQL. Set SIMURGH_COOKIE_SECURE=true behind HTTPS; it defaults to false for local HTTP development.
+Run alembic upgrade head from the backend directory before first startup; versioned Alembic migrations manage the schema. The local SQLite database is backend/simurgh.db and is ignored by Git. Set SIMURGH_DATABASE_URL to a PostgreSQL URL when deploying with PostgreSQL. Set SIMURGH_COOKIE_SECURE=true behind HTTPS; it defaults to false for local HTTP development.
 
 ## Accounts and conversation privacy
 
@@ -96,7 +97,7 @@ For mock mode, the env file is optional. Persist /app/backend/simurgh.db with a 
 
 Keep secrets private; never commit .env, API keys, or user data. Provider integration must be explicit and must not silently transmit prompts to third parties.
 
-Before public production deployment, add email verification, password reset, login/register rate limiting, CSRF/origin protection appropriate to the deployment, database migrations and backups, account/data export and deletion, observability, abuse prevention, isolated plugin execution, provider cost controls, and an independent security review. Configure HTTPS and SIMURGH_COOKIE_SECURE=true. Do not treat the current prototype as a hardened public identity service.
+Before public production deployment, add email verification, password reset, login/register rate limiting, CSRF/origin protection appropriate to the deployment, database backup/restore procedures, account/data export and deletion, observability, abuse prevention, isolated plugin execution, provider cost controls, and an independent security review. Configure HTTPS and SIMURGH_COOKIE_SECURE=true. Do not treat the current prototype as a hardened public identity service.
 
 ## Development and contribution
 
