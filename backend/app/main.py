@@ -4,7 +4,7 @@ import hashlib
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -47,12 +47,12 @@ def initialize_database():
 
 
 class RegisterRequest(BaseModel):
-    email: str = Field(min_length=5, max_length=254)
+    email: EmailStr
     password: str = Field(min_length=10, max_length=128)
 
 
 class LoginRequest(BaseModel):
-    email: str = Field(min_length=5, max_length=254)
+    email: EmailStr
     password: str = Field(min_length=1, max_length=128)
 
 
@@ -135,9 +135,7 @@ async def health():
 
 @app.post("/api/v1/auth/register", status_code=201)
 def register(payload: RegisterRequest, response: Response, db: Session = Depends(get_db)):
-    email = payload.email.strip().lower()
-    if "@" not in email or email.startswith("@") or email.endswith("@"):
-        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+    email = str(payload.email).strip().lower()
     user = User(email=email, password_hash=hash_password(payload.password))
     db.add(user)
     try:
@@ -152,7 +150,7 @@ def register(payload: RegisterRequest, response: Response, db: Session = Depends
 
 @app.post("/api/v1/auth/login")
 def login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)):
-    email = payload.email.strip().lower()
+    email = str(payload.email).strip().lower()
     user = db.scalar(select(User).where(User.email == email))
     if user is None or not user.is_active or not verify_password(user.password_hash, payload.password):
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
