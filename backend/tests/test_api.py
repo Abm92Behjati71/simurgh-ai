@@ -268,7 +268,7 @@ def test_docx_and_xlsx_text_extraction():
 
 
 def test_csv_extraction_and_invalid_pdf_rejection():
-    csv_text, media_type = extract_text("table.csv", b"name,value\\nalpha,10\\nbeta,20")
+    csv_text, media_type = extract_text("table.csv", b"name,value\nalpha,10\nbeta,20")
     assert "alpha | 10" in csv_text
     assert media_type == "text/csv"
     with pytest.raises(DocumentParseError):
