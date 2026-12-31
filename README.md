@@ -64,6 +64,7 @@ Available endpoints:
 - POST /api/v1/chat (requires an authenticated account; accepts optional conversation_id and up to five owned document_ids)
 - POST /api/v1/documents (multipart upload; 8 MB maximum); GET /api/v1/documents; GET/DELETE /api/v1/documents/{id}
 - GET /api/v1/account/export; DELETE /api/v1/account (requires password confirmation)
+- GET /api/v1/plugins (validated public plugin manifests; metadata discovery only)
 
 Conversation reads, writes, and deletion are scoped to the authenticated owner. Deleting a conversation deletes its messages. Logout revokes the server-side session. Uploaded files are parsed into extracted text and the original binary is discarded. Supported formats are PDF (up to 100 pages), DOCX, XLSX (up to 1,000 rows per sheet), TXT, MD, and CSV. Uploads are limited to 8 MB and extracted text to 120,000 characters per document. Selected documents can be attached to a chat request; their contents are treated as untrusted reference material. The prototype now supports JSON data export and password-confirmed account deletion. It still lacks email verification, password reset, and configurable retention.
 
@@ -101,7 +102,7 @@ Before public production deployment, add email verification, password reset, log
 
 ## Development and contribution
 
-See docs/ARCHITECTURE.md, SECURITY.md, and CONTRIBUTING.md. CI runs backend tests on pushes and pull requests to main.
+See docs/ARCHITECTURE.md, docs/PLUGIN_SDK.md, SECURITY.md, and CONTRIBUTING.md. CI runs backend tests on pushes and pull requests to main.
 
 A feature is complete only after implementation, tests, and documented operational requirements.
 
