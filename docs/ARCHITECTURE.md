@@ -14,7 +14,7 @@ SIMURGH is organized around a small stable core and replaceable capabilities. Th
 6. **Document ingestion** — bounded PDF, DOCX, XLSX, TXT, MD, and CSV extraction; extracted text is stored per user and may be explicitly attached to a chat request.
 7. **Tool/plugin runtime** — versioned manifests and a validated read-only discovery endpoint exist; signed packages, sandboxing, resource limits, and audit logs remain future work.
 8. **Specialist modules** — research, coding, engineering, PCB design, and multimodal generation.
-9. **Operations** — monitoring, abuse prevention, billing, backups, and incident response.
+9. **Operations** — liveness and dependency-readiness probes, monitoring, abuse prevention, billing, backups, and incident response.
 
 ## Identity and session lifecycle
 
