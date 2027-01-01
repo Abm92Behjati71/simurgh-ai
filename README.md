@@ -61,7 +61,8 @@ Available endpoints:
 - GET /api/v1/auth/me
 - GET /api/v1/conversations, POST /api/v1/conversations
 - GET /api/v1/conversations/{id}, DELETE /api/v1/conversations/{id}
-- POST /api/v1/chat (requires an authenticated account; accepts optional conversation_id and up to five owned document_ids)
+- POST /api/v1/chat (JSON response; authenticated; accepts optional conversation_id and up to five owned document_ids)
+- POST /api/v1/chat/stream (authenticated server-sent events; streams text deltas and persists only completed responses)
 - POST /api/v1/chat/images (vision-capable provider required; accepts up to four JPEG/PNG/WebP images plus optional document_ids)
 - POST /api/v1/documents (multipart upload; 8 MB maximum); GET /api/v1/documents; GET/DELETE /api/v1/documents/{id}
 - GET /api/v1/account/export; DELETE /api/v1/account (requires password confirmation)
@@ -83,7 +84,7 @@ The default provider is mock, a local echo implementation that makes no external
 
 Example API root: https://api.openai.com/v1. Compatible third-party endpoints may use a different URL and model identifier. Check the provider's data handling, retention, and pricing before sending real conversations. Never commit backend/.env or expose API keys in frontend code.
 
-The adapter sends one user message to POST {SIMURGH_BASE_URL}/chat/completions. It supports text and image input through the OpenAI-compatible chat-completions format when the selected model supports vision. It currently does not implement streaming, tool calls, retries, or provider-specific authentication. Failed upstream requests return a sanitized HTTP 502 response; there is no silent fallback to another provider.
+The adapter sends requests to POST {SIMURGH_BASE_URL}/chat/completions. It supports text and image input through the OpenAI-compatible chat-completions format when the selected model supports vision. Text chat is streamed through the /api/v1/chat/stream SSE endpoint; image chat currently uses a non-streaming response. Tool calls, retries, and provider-specific authentication are not implemented. Failed upstream requests return a sanitized HTTP 502 response; there is no silent fallback to another provider.
 
 ## Docker
 
