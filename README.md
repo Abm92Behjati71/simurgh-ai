@@ -96,9 +96,22 @@ cp .env.compose.example .env
 docker compose up --build
 ~~~
 
-Open http://localhost:8000/. The API container waits for PostgreSQL, applies Alembic migrations, and then starts FastAPI. PostgreSQL data is kept in the named Docker volume simurgh-postgres. Stop the stack with docker compose down; use docker compose down -v only when you intentionally want to erase the database volume.
+Open http://localhost:8000/. The API container waits for PostgreSQL, applies Alembic migrations, and then starts FastAPI. PostgreSQL data is kept in the named Docker volume simurgh-postgres. The API port is bound to localhost only. Stop the stack with docker compose down; use docker compose down -v only when you intentionally want to erase database data.
 
-For production, place the API behind an HTTPS reverse proxy, set SIMURGH_COOKIE_SECURE=true, restrict direct access to port 8000, and use a strong database password. Do not expose the development Compose stack directly to the public internet.
+### Public HTTPS deployment
+
+The optional Caddy profile provides automatic HTTPS. Before enabling it:
+
+1. Point the domain's DNS A/AAAA records to the server.
+2. Allow inbound TCP ports 80 and 443 (and UDP 443 if HTTP/3 is desired).
+3. In the root .env file, set a strong POSTGRES_PASSWORD, SIMURGH_DOMAIN, ACME_EMAIL, and SIMURGH_COOKIE_SECURE=true.
+4. Start the production profile:
+
+~~~bash
+docker compose --profile production up --build -d
+~~~
+
+Caddy terminates HTTPS and proxies to the API over the private Compose network. Keep the Caddy data volumes persistent so certificate state survives restarts. Configure real model credentials only through the server's environment file; the default provider remains mock until explicitly changed. This deployment template still needs host firewalling, monitoring, tested backups, abuse controls, and an independent security review before accepting public users.
 
 A single-container SQLite option remains available:
 
