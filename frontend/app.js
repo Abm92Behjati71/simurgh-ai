@@ -189,13 +189,51 @@ if(Recognition){
   voiceButton.disabled=true;voiceButton.title="تشخیص گفتار در این مرورگر پشتیبانی نمی‌شود.";
 }
 
+
+async function streamChat(payload,onDelta){
+  const response=await fetch("/api/v1/chat/stream",{
+    method:"POST",credentials:"same-origin",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(payload)
+  });
+  if(!response.ok){
+    const error=await response.json().catch(()=>({}));
+    throw new Error(error.detail||"دریافت پاسخ ناموفق بود.");
+  }
+  if(!response.body)throw new Error("مرورگر از دریافت زنده پاسخ پشتیبانی نمی‌کند.");
+  const reader=response.body.getReader();const decoder=new TextDecoder();
+  let buffer="";let completed=null;
+  const consume=frame=>{
+    const line=frame.split("\n").find(item=>item.startsWith("data:"));
+    if(!line)return;
+    const event=JSON.parse(line.slice(5).trim());
+    if(event.type==="delta")onDelta(event.text);
+    else if(event.type==="done")completed=event;
+    else if(event.type==="error")throw new Error(event.detail||"خطا در تولید پاسخ.");
+  };
+  while(true){
+    const {value,done}=await reader.read();
+    if(done)break;
+    buffer+=decoder.decode(value,{stream:true}).replace(/\r\n/g,"\n");
+    let boundary;
+    while((boundary=buffer.indexOf("\n\n"))!==-1){
+      const frame=buffer.slice(0,boundary);buffer=buffer.slice(boundary+2);
+      consume(frame);
+    }
+  }
+  buffer+=decoder.decode();
+  if(buffer.trim())consume(buffer);
+  if(!completed)throw new Error("اتصال پیش از تکمیل پاسخ قطع شد.");
+  return completed;
+}
+
 chatForm.addEventListener("submit",async event=>{
   event.preventDefault();const message=messageInput.value.trim();if(!message)return;
   addMessage(message,"user");messageInput.value="";const button=chatForm.querySelector("button");button.disabled=true;statusLine.textContent="در حال دریافت پاسخ...";
   try{
     const selectedDocumentIds=[...document.querySelectorAll("#documents-list input:checked")].map(node=>Number(node.value));
     const imageFiles=[...document.querySelector("#image-upload").files];
-    let data;
+    let data;let streamed=false;
     if(imageFiles.length){
       const formData=new FormData();formData.append("message",message);
       if(activeConversationId!==null)formData.append("conversation_id",String(activeConversationId));
@@ -205,9 +243,11 @@ chatForm.addEventListener("submit",async event=>{
       data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.detail||"تحلیل تصویر ناموفق بود.");
     }else{
-      data=await api("/api/v1/chat",{method:"POST",body:JSON.stringify({message,conversation_id:activeConversationId,document_ids:selectedDocumentIds})});
+      const liveNode=document.createElement("div");liveNode.className="bubble assistant";messages.append(liveNode);
+      data=await streamChat({message,conversation_id:activeConversationId,document_ids:selectedDocumentIds},chunk=>{liveNode.textContent+=chunk;messages.scrollTop=messages.scrollHeight;});
+      streamed=true;
     }
-    activeConversationId=data.conversation_id;addMessage(data.response,"assistant");speakReply(data.response);
+    activeConversationId=data.conversation_id;if(!streamed)addMessage(data.response,"assistant");speakReply(data.response);
     document.querySelector("#image-upload").value="";
     statusLine.textContent="Provider: "+data.provider+" · Model: "+data.model;
     await loadConversations();
