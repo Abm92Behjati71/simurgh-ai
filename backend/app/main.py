@@ -8,6 +8,7 @@ import hashlib
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, EmailStr, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import select
@@ -520,6 +521,100 @@ async def chat(
         provider=result.provider,
         model=result.model,
         conversation_id=conversation.id,
+    )
+
+
+@app.post("/api/v1/chat/stream")
+async def chat_stream(
+    request: ChatRequest,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Stream assistant text as server-sent events and persist only completed replies."""
+    conversation = (
+        owned_conversation(db, user.id, request.conversation_id)
+        if request.conversation_id is not None
+        else Conversation(user_id=user.id)
+    )
+    if len(set(request.document_ids)) != len(request.document_ids):
+        raise HTTPException(status_code=422, detail="Duplicate document IDs are not allowed.")
+    documents = []
+    if request.document_ids:
+        documents = db.scalars(
+            select(Document).where(
+                Document.user_id == user.id,
+                Document.id.in_(request.document_ids),
+            )
+        ).all()
+        if len(documents) != len(request.document_ids):
+            raise HTTPException(status_code=404, detail="One or more documents were not found.")
+    memories = (
+        db.scalars(
+            select(UserMemory)
+            .where(UserMemory.user_id == user.id)
+            .order_by(UserMemory.created_at.desc())
+            .limit(50)
+        ).all()
+        if user.memory_enabled
+        else []
+    )
+    prompt = compose_chat_prompt(conversation, documents, request.message, memories)
+    try:
+        provider = build_provider(settings.provider, settings.api_key, settings.model, settings.base_url)
+    except ProviderNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    async def events():
+        parts = []
+        try:
+            async for chunk in provider.stream(prompt):
+                if not chunk:
+                    continue
+                parts.append(chunk)
+                yield "data: " + json.dumps({"type": "delta", "text": chunk}, ensure_ascii=False) + "\n\n"
+            response_text = "".join(parts)
+            if not response_text.strip():
+                raise ProviderRequestError("The configured model provider returned an empty response.")
+            if conversation.id is None:
+                conversation.title = request.message.strip().replace("\n", " ")[:80] or "گفتگوی جدید"
+                db.add(conversation)
+                db.flush()
+            db.add(Message(conversation_id=conversation.id, role="user", content=request.message))
+            db.add(
+                Message(
+                    conversation_id=conversation.id,
+                    role="assistant",
+                    content=response_text,
+                    provider="openai-compatible" if settings.provider == "openai-compatible" else "mock",
+                    model=settings.model if settings.provider == "openai-compatible" else "echo-v1",
+                )
+            )
+            conversation.updated_at = utcnow()
+            db.commit()
+            yield "data: " + json.dumps(
+                {
+                    "type": "done",
+                    "response": response_text,
+                    "provider": "openai-compatible" if settings.provider == "openai-compatible" else "mock",
+                    "model": settings.model if settings.provider == "openai-compatible" else "echo-v1",
+                    "conversation_id": conversation.id,
+                },
+                ensure_ascii=False,
+            ) + "\n\n"
+        except ProviderRequestError as exc:
+            db.rollback()
+            yield "data: " + json.dumps({"type": "error", "detail": str(exc)}, ensure_ascii=False) + "\n\n"
+        except Exception:
+            db.rollback()
+            yield "data: " + json.dumps(
+                {"type": "error", "detail": "Streaming response failed. Please try again."},
+                ensure_ascii=False,
+            ) + "\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
 
 
