@@ -1,6 +1,7 @@
 """Provider boundary and OpenAI-compatible text/vision adapter."""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import AsyncIterator
 
 import httpx
 
@@ -28,6 +29,11 @@ class ChatProvider(ABC):
     async def complete_with_images(self, prompt: str, images: list[tuple[str, str]]) -> ChatResult:
         raise ProviderNotConfigured("The configured provider does not support image input.")
 
+    async def stream(self, prompt: str) -> AsyncIterator[str]:
+        """Compatibility fallback for providers without native streaming."""
+        result = await self.complete(prompt)
+        yield result.text
+
 
 class MockProvider(ChatProvider):
     """Safe local provider for development; it does not call an external model."""
@@ -45,6 +51,11 @@ class MockProvider(ChatProvider):
             provider="mock",
             model="echo-v1",
         )
+
+    async def stream(self, prompt: str) -> AsyncIterator[str]:
+        text = f"SIMURGH development response: {prompt}"
+        for start in range(0, len(text), 48):
+            yield text[start:start + 48]
 
 
 class OpenAICompatibleProvider(ChatProvider):
@@ -81,6 +92,41 @@ class OpenAICompatibleProvider(ChatProvider):
             for mime_type, encoded in images
         )
         return await self._send([{"role": "user", "content": content}])
+
+    async def stream(self, prompt: str) -> AsyncIterator[str]:
+        """Yield text deltas from an OpenAI-compatible SSE chat completion."""
+        url = f"{self.base_url}/chat/completions"
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout, transport=self.transport) as client:
+                async with client.stream(
+                    "POST",
+                    url,
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    json={
+                        "model": self.model,
+                        "messages": [{"role": "user", "content": prompt}],
+                        "stream": True,
+                    },
+                ) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if not data:
+                            continue
+                        if data == "[DONE]":
+                            return
+                        payload = __import__("json").loads(data)
+                        choices = payload.get("choices") or []
+                        if not choices:
+                            continue
+                        delta = choices[0].get("delta") or {}
+                        text = delta.get("content")
+                        if isinstance(text, str) and text:
+                            yield text
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+            raise ProviderRequestError("The configured model provider request failed.") from exc
 
     async def _send(self, messages: list[dict]) -> ChatResult:
         url = f"{self.base_url}/chat/completions"
