@@ -127,7 +127,7 @@ The container applies Alembic migrations before starting. The SQLite example sto
 
 Keep secrets private; never commit .env, API keys, or user data. Provider integration must be explicit and must not silently transmit prompts to third parties.
 
-Before public production deployment, add email verification, password reset, login/register rate limiting, CSRF/origin protection appropriate to the deployment, tested database backup/restore procedures, observability, abuse prevention, isolated plugin execution, provider cost controls, and an independent security review. Configure HTTPS and SIMURGH_COOKIE_SECURE=true. Do not treat the current prototype as a hardened public identity service.
+Before public production deployment, add email verification, password reset, distributed login/register rate limiting, audit logging, tested database backup/restore procedures, observability, abuse prevention, isolated plugin execution, provider cost controls, and an independent security review. The API already rejects cookie-authenticated mutations carrying a cross-origin Origin header; deployments with cross-site workflows may require a synchronizer-token CSRF mechanism. Configure HTTPS and SIMURGH_COOKIE_SECURE=true. Do not treat the current prototype as a hardened public identity service.
 
 ## Development and contribution
 
