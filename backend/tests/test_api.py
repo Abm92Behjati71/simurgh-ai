@@ -29,10 +29,19 @@ def register(client):
     return email
 
 
-def test_health(client):
+def test_health_and_readiness(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+    ready = client.get("/ready")
+    assert ready.status_code == 200
+    assert ready.json()["database"] == "ok"
+
+
+def test_readiness_rejects_unconfigured_provider(client, monkeypatch):
+    monkeypatch.setattr(settings, "provider", "not-configured")
+    response = client.get("/ready")
+    assert response.status_code == 503
 
 
 def test_chat_requires_authentication(client):
