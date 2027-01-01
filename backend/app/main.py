@@ -4,11 +4,12 @@ import json
 from io import BytesIO
 import warnings
 from pathlib import Path, PurePath
+from urllib.parse import urlsplit
 import hashlib
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, EmailStr, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import select
@@ -46,6 +47,22 @@ app = FastAPI(
     description="An extensible, provider-neutral AI platform foundation.",
     version="0.5.0",
 )
+
+
+@app.middleware("http")
+async def same_origin_protection(request: Request, call_next):
+    """Reject cross-origin browser mutations while allowing non-browser API clients."""
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path.startswith("/api/v1/"):
+        origin = request.headers.get("origin")
+        if origin:
+            parsed = urlsplit(origin)
+            request_host = request.headers.get("host", "").lower()
+            if parsed.scheme not in {"http", "https"} or parsed.netloc.lower() != request_host:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "Cross-origin request rejected."},
+                )
+    return await call_next(request)
 
 
 class RegisterRequest(BaseModel):
