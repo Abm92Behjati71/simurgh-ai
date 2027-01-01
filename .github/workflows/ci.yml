@@ -31,6 +31,6 @@ jobs:
       - name: Check frontend JavaScript syntax
         run: node --check ../frontend/app.js
       - name: Validate Docker Compose configuration
-        run: POSTGRES_PASSWORD=ci_test_password docker compose -f ../docker-compose.yml config --quiet
+        run: POSTGRES_PASSWORD=ci_test_password SIMURGH_DOMAIN=example.com ACME_EMAIL=ci@example.com docker compose -f ../docker-compose.yml config --quiet
       - name: Build application container
         run: docker build -f Dockerfile -t simurgh-ai-ci ..
