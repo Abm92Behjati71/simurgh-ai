@@ -406,3 +406,51 @@ def test_memories_are_private_between_accounts(client):
     register(client)
     assert client.get("/api/v1/memories").json() == []
     assert client.delete(f"/api/v1/memories/{saved['id']}").status_code == 404
+
+
+
+def test_streaming_chat_returns_live_events_and_persists_completed_reply(client, monkeypatch):
+    monkeypatch.setattr(settings, "provider", "mock")
+    register(client)
+    response = client.post(
+        "/api/v1/chat/stream",
+        json={"message": "stream this answer"},
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert '"type": "delta"' in response.text
+    assert '"type": "done"' in response.text
+    assert "SIMURGH development response:" in response.text
+    done_line = next(
+        line[6:] for line in response.text.splitlines()
+        if line.startswith("data: ") and '"type": "done"' in line
+    )
+    import json
+    done = json.loads(done_line)
+    conversation = client.get(f"/api/v1/conversations/{done['conversation_id']}")
+    assert [item["role"] for item in conversation.json()["messages"]] == ["user", "assistant"]
+    assert "stream this answer" in conversation.json()["messages"][0]["content"]
+
+
+@pytest.mark.asyncio
+async def test_openai_compatible_provider_parses_streaming_deltas():
+    async def handler(request):
+        assert request.url.path == "/v1/chat/completions"
+        payload = __import__("json").loads(request.content)
+        assert payload["stream"] is True
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=(
+                b'data: {"choices":[{"delta":{"content":"Hello "}}]}\n\n'
+                b'data: {"choices":[{"delta":{"content":"world"}}]}\n\n'
+                b'data: [DONE]\n\n'
+            ),
+        )
+
+    provider = OpenAICompatibleProvider(
+        "test-secret", "sample-model",
+        transport=httpx.MockTransport(handler),
+    )
+    chunks = [chunk async for chunk in provider.stream("Hi")]
+    assert chunks == ["Hello ", "world"]
