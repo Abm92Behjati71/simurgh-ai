@@ -30,12 +30,33 @@ services:
       SIMURGH_BASE_URL: ${SIMURGH_BASE_URL:-https://api.openai.com/v1}
       SIMURGH_COOKIE_SECURE: ${SIMURGH_COOKIE_SECURE:-false}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 10
 
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["production"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SIMURGH_DOMAIN: ${SIMURGH_DOMAIN:?Set SIMURGH_DOMAIN in the root .env file}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in the root .env file}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
 volumes:
   simurgh-postgres:
+  caddy-data:
+  caddy-config:
