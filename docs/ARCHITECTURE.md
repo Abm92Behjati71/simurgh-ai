@@ -6,11 +6,11 @@ SIMURGH is organized around a small stable core and replaceable capabilities. Th
 
 ## Logical components
 
-1. **Web client / PWA** — accessible chat interface; later adds file upload, voice, and specialist workspaces.
+1. **Web client / PWA** — responsive chat interface, document/image upload, browser speech input/output, and progressive text rendering for streamed replies.
 2. **API and identity** — versioned API, Argon2id password hashing, opaque HttpOnly sessions, user settings, and consent.
 3. **Persistence** — SQLAlchemy models for users, sessions, conversations, and messages; SQLite for the prototype and PostgreSQL as the deployment target.
 4. **Model gateway** — provider adapters, model selection, timeouts, retries, quotas, and cost accounting.
-5. **Conversation and memory** — user-controlled retention, export, deletion, and scoped retrieval. Persistent conversation history and account export/deletion exist; inferred long-term memory is not implemented.
+5. **Conversation and memory** — user-controlled retention, export, deletion, and scoped retrieval. Persistent conversation history, explicit user-authored memory, account export, and deletion exist; automatic memory inference is not implemented.
 6. **Document ingestion** — bounded PDF, DOCX, XLSX, TXT, MD, and CSV extraction; extracted text is stored per user and may be explicitly attached to a chat request.
 7. **Tool/plugin runtime** — versioned manifests and a validated read-only discovery endpoint exist; signed packages, sandboxing, resource limits, and audit logs remain future work.
 8. **Specialist modules** — research, coding, engineering, PCB design, and multimodal generation.
@@ -32,7 +32,7 @@ The client sends a versioned request to the API. The gateway checks identity, co
 
 ## Current provider adapter
 
-The openai-compatible adapter calls POST {SIMURGH_BASE_URL}/chat/completions with bearer authentication. It supports text messages and image_url data URLs for JPEG, PNG, and WebP when the configured model supports vision. Uploads are validated and bounded before provider transmission; image binaries are not persisted. The model, API root, and credential are supplied through backend environment settings. The adapter validates the response shape, applies a request timeout, and returns a sanitized upstream error. It does not yet support streaming, tool calls, retries, or per-user provider credentials.
+The openai-compatible adapter calls POST {SIMURGH_BASE_URL}/chat/completions with bearer authentication. It supports text messages, streamed text deltas using server-sent events, and image_url data URLs for JPEG, PNG, and WebP when the configured model supports vision. Uploads are validated and bounded before provider transmission; image binaries are not persisted. The model, API root, and credential are supplied through backend environment settings. The adapter validates response shapes, applies a request timeout, and sanitizes upstream errors. Image chat remains non-streaming; tool calls, retries, and per-user provider credentials are not implemented.
 
 ## Voice interface
 
@@ -48,7 +48,7 @@ Automated evaluators may identify regressions and open a proposed patch. A chang
 - M1: automated tests/CI, configuration and deployment documentation.
 - M2: configurable OpenAI-compatible text provider adapter and adapter tests.
 - M3: account registration/login, hashed server-side sessions, persistent conversations, ownership checks, and initial privacy controls (prototype complete; production hardening remains).
-- M4: bounded document ingestion (PDF/DOCX/XLSX/TXT/MD/CSV), user-owned document storage, and explicit document context in chat; advanced image/document retrieval and citation-aware research remain open.
+- M4: bounded document ingestion (PDF/DOCX/XLSX/TXT/MD/CSV), user-owned document storage, explicit document context in chat, image input, and streaming text responses (prototype complete); advanced image/document retrieval and citation-aware research remain open.
 - M5: server-side realtime voice, specialist tools, plugin execution SDK, package signing, and sandbox (browser voice prototype and manifest discovery exist; server audio streaming and plugin execution remain disabled).
 - M6: billing, marketplace, governance and production hardening.
 
