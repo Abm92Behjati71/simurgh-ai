@@ -1,6 +1,7 @@
 """Provider boundary and OpenAI-compatible text/vision adapter."""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+import json
 from typing import AsyncIterator
 
 import httpx
@@ -117,7 +118,7 @@ class OpenAICompatibleProvider(ChatProvider):
                             continue
                         if data == "[DONE]":
                             return
-                        payload = __import__("json").loads(data)
+                        payload = json.loads(data)
                         choices = payload.get("choices") or []
                         if not choices:
                             continue
