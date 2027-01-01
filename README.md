@@ -47,7 +47,7 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ~~~
 
-Open http://127.0.0.1:8000/. API health: /health; interactive docs: /docs.
+Open http://127.0.0.1:8000/. API liveness: /health; dependency readiness: /ready; interactive docs: /docs.
 
 Run alembic upgrade head from the backend directory before first startup; versioned Alembic migrations manage the schema. The local SQLite database is backend/simurgh.db and is ignored by Git. Set SIMURGH_DATABASE_URL to a PostgreSQL URL when deploying with PostgreSQL. Set SIMURGH_COOKIE_SECURE=true behind HTTPS; it defaults to false for local HTTP development.
 
