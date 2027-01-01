@@ -454,3 +454,21 @@ async def test_openai_compatible_provider_parses_streaming_deltas():
     )
     chunks = [chunk async for chunk in provider.stream("Hi")]
     assert chunks == ["Hello ", "world"]
+
+
+
+def test_cross_origin_mutations_are_rejected_but_same_origin_is_allowed(client, monkeypatch):
+    monkeypatch.setattr(settings, "provider", "mock")
+    register(client)
+    blocked = client.post(
+        "/api/v1/chat",
+        json={"message": "cross origin"},
+        headers={"Origin": "https://attacker.example"},
+    )
+    assert blocked.status_code == 403
+    allowed = client.post(
+        "/api/v1/chat",
+        json={"message": "same origin"},
+        headers={"Origin": "http://testserver"},
+    )
+    assert allowed.status_code == 200
