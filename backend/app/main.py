@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, EmailStr, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from PIL import Image, UnidentifiedImageError
 
@@ -212,6 +212,17 @@ def list_plugins():
 @app.get("/health")
 async def health():
     return {"status": "ok", "service": "simurgh-ai", "version": "0.5.0"}
+
+
+@app.get("/ready")
+def readiness(db: Session = Depends(get_db)):
+    """Readiness probe: confirm database connectivity and provider configuration."""
+    try:
+        db.execute(select(1))
+        build_provider(settings.provider, settings.api_key, settings.model, settings.base_url)
+    except (SQLAlchemyError, ProviderNotConfigured) as exc:
+        raise HTTPException(status_code=503, detail="Service dependencies are not ready.") from exc
+    return {"status": "ready", "database": "ok", "provider": settings.provider}
 
 
 @app.post("/api/v1/auth/register", status_code=201)
