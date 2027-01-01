@@ -229,7 +229,7 @@ async function streamChat(payload,onDelta){
 
 chatForm.addEventListener("submit",async event=>{
   event.preventDefault();const message=messageInput.value.trim();if(!message)return;
-  addMessage(message,"user");messageInput.value="";const button=chatForm.querySelector("button");button.disabled=true;statusLine.textContent="در حال دریافت پاسخ...";
+  addMessage(message,"user");messageInput.value="";const button=chatForm.querySelector('button[type="submit"]');button.disabled=true;statusLine.textContent="در حال دریافت پاسخ...";
   try{
     const selectedDocumentIds=[...document.querySelectorAll("#documents-list input:checked")].map(node=>Number(node.value));
     const imageFiles=[...document.querySelector("#image-upload").files];
